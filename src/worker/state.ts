@@ -87,6 +87,7 @@ export function playerView(s: RoomState, id: string): PlayerView | null {
     round: s.round,
     config: s.config,
     me: { name: p.name, value: p.value },
+    locked: s.locked,
     inResults: s.results?.some((r) => r.id === id) ?? false,
   };
 }

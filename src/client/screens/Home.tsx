@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { Config, CreateRoomResponse } from '../../shared/protocol.ts';
 import { go } from '../lib/router.ts';
 import { read, write } from '../lib/storage.ts';
+import { unlockSound } from '../reveal/sound.ts';
 import { ConfigForm } from './ConfigForm.tsx';
 
 const BUSY = 'アクセスが集中しています。1分ほど待って、もう一度お試しください';
@@ -23,6 +24,8 @@ export function Home({ create }: { create: boolean }) {
   }, []);
 
   const make = async (config: Config) => {
+    // 参加者が発表を始めても、このあとのメイン画面で音が鳴るようにしておく
+    unlockSound();
     setBusy(true);
     setError('');
     try {
@@ -72,7 +75,7 @@ export function Home({ create }: { create: boolean }) {
             <button className="primary" disabled={busy || code.length !== 4}>参加する</button>
           </form>
           <button className="secondary" onClick={() => go('/new')}>メイン画面を作る</button>
-          {last && <button className="plain" onClick={() => go(`/host/${last}`)}>前のメイン画面に戻る（{last}）</button>}
+          {last && <button className="plain" onClick={() => (unlockSound(), go(`/host/${last}`))}>前のメイン画面に戻る（{last}）</button>}
         </>
       )}
       {error && <p className="error" role="alert">{error}</p>}

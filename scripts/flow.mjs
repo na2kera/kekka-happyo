@@ -17,6 +17,9 @@ try {
   await host.until('/^\\/host\\/\\d{4}$/.test(location.pathname) && document.querySelector(".qr")');
   const code = (await host.eval('location.pathname')).slice(-4);
 
+  // ルームを作った操作で、音も出せる状態になっている
+  await host.until('document.querySelector(".controls") && ![...document.querySelectorAll("button")].some(b=>b.textContent==="音を出す")');
+
   const phones = [];
   for (const name of ['たろう', 'はなこ', 'けんた']) {
     const p = await chrome.page(phones.length === 0 ? base : `${base}/r/${code}`, 390, 844, 2);

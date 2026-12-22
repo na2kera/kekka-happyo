@@ -88,10 +88,11 @@ it('名前を入れない接続が増えても、司会は入れる', async () =
   idle.forEach((c) => c.ws.close());
 });
 
-it('ルームに入っている人は発表画面を開いて発表を始められる。それ以外の操作はできず、入っていない人は開けない', async () => {
+it('ルームに入っている人は発表画面を開いて見られる。発表を始めるなどの操作はできず、入っていない人は開けない', async () => {
   const { code, hostToken } = await create();
   const host = connect(code, { type: 'host', token: hostToken });
   const a = connect(code, { type: 'join', token: tok('a'), name: 'あ' });
+  await until(() => a.view); // 並び順を決めるため、1人ずつ入る
   const b = connect(code, { type: 'join', token: tok('b'), name: 'い' });
   await until(() => host.view?.players.length === 2 && a.view && b.view);
   const outsider = connect(code, { type: 'watch', token: tok('z') });
@@ -111,16 +112,16 @@ it('ルームに入っている人は発表画面を開いて発表を始めら�
   const seen = host.views.length;
   a.ws.close(); // 入力画面を閉じても、発表画面を開いていれば切断とみなさない
   await until(() => host.views.length > seen);
-  for (const m of [{ type: 'next', round: 1 }, { type: 'lock', locked: true }, { type: 'kick', id: host.view.players[1].id }, { type: 'host', token: hostToken }]) va.send(m);
-  await until(() => va.errors.length === 4);
+  for (const m of [{ type: 'reveal', round: 1 }, { type: 'next', round: 1 }, { type: 'lock', locked: true }, { type: 'kick', id: host.view.players.find((p) => p.name === 'い').id }, { type: 'host', token: hostToken }]) va.send(m);
+  await until(() => va.errors.length === 5);
   expect(va.errors.every((e) => e === 'notAllowed')).toBe(true);
   expect(host.view.players.map((p) => p.connected)).toEqual([true, true]);
+  expect(host.view.results).toBe(null);
 
-  // 2人が同時に押しても、全員の画面で1度だけ始まり、エラーは出ない
-  va.send({ type: 'reveal', round: 1 });
-  vb.send({ type: 'reveal', round: 1 });
+  // 作った端末で始めると、開いている全員の画面で始まる
+  host.send({ type: 'reveal', round: 1 });
   await until(() => [host, va, vb].every((c) => c.view.results?.length === 2));
   expect(vb.errors).toEqual([]);
-  host.send({ type: 'kick', id: host.view.players[1].id });
+  host.send({ type: 'kick', id: host.view.players.find((p) => p.name === 'い').id });
   await until(() => vb.closed === 4002);
 });

@@ -70,3 +70,9 @@
 /* 額縁の窓の外にはみ出した部分を隠す */
 .clip { inset: 0; clip-path: inset(108px 172px 150px); }
 .clip > * { position: absolute; }
+/* 横向きのスマホなど、低い画面では名札に重ならないよう小さくする */
+@media (max-height: 500px) {
+  .controls { gap: 6px; bottom: max(6px, env(safe-area-inset-bottom)); }
+  .controls button { min-height: 38px; padding: 4px 10px; font-size: 13px; }
+  .controls span { padding: 6px 8px; font-size: 13px; }
+}

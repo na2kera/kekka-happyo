@@ -161,9 +161,7 @@ export class Room extends DurableObject<Env> {
         if (who.role !== 'player') return error('notAllowed');
         return apply(setValue(s, who.id, msg.round, msg.type === 'submit' ? msg.value : null));
       case 'reveal':
-        if (who.role !== 'host' && who.role !== 'viewer') return error('notAllowed');
-        // 何人かが同時に押したとき、あとの人には何もしない（もう始まっている）
-        return s.results !== null && msg.round === s.round ? undefined : apply(reveal(s, msg.round));
+        return who.role === 'host' ? apply(reveal(s, msg.round)) : error('notAllowed');
       case 'next':
         return who.role === 'host' ? apply(next(s, msg.round, msg.config)) : error('notAllowed');
       case 'check':

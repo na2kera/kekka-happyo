@@ -1,4 +1,4 @@
-// 参加者が発表画面を開いて発表を始める確認： node scripts/viewer.mjs 出力先 http://localhost:19540（先に pnpm preview で公開用のビルドを動かしておく）
+// 参加者が招待リンクで入り、発表画面を開いて見る確認： node scripts/viewer.mjs 出力先 http://localhost:19540（先に pnpm preview で公開用のビルドを動かしておく）
 import assert from 'node:assert/strict';
 import { launch } from './chrome.mjs';
 const out = process.argv[2];
@@ -31,16 +31,45 @@ try {
   }
   const [a, b] = phones;
   await a.shot(`${out}/viewer-entry.png`);
+  // 招待リンク：スマホは共有の画面、パソコンはコピー。渡るのは、開くと名前を入れる画面になるリンク
+  const link = `${base}/r/${room.code}`;
+  await a.eval('Object.defineProperty(navigator,"share",{configurable:true,value:async(d)=>{window.__shared=d.url}});const m=matchMedia;window.matchMedia=(q)=>q==="(pointer: coarse)"?{matches:true}:m.call(window,q);0');
+  await a.click('招待リンク');
+  await a.until('window.__shared');
+  assert.equal(await a.eval('window.__shared'), link);
+  await host.eval('Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async(t)=>{window.__copied=t}}});0');
+  await host.click('招待リンク');
+  await text(host, 'コピーしました');
+  assert.equal(await host.eval('window.__copied'), link);
+  await host.shot(`${out}/viewer-host.png`);
+  // どちらもできない環境では、リンクを見せる
+  await a.eval('Object.defineProperty(navigator,"share",{configurable:true,value:async()=>{throw new DOMException("x","NotAllowedError")}});Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async()=>{throw new Error("x")}}});0');
+  await a.click('招待リンク');
+  await a.until('document.querySelector("dialog").open');
+  assert.equal(await a.eval('document.querySelector("dialog input").value'), link);
+  await a.click('コピー');
+  assert.equal(await a.eval('document.querySelector("dialog").open'), true);
+  await a.shot(`${out}/viewer-invite.png`);
+  await a.click('閉じる');
+  await host.click('参加を締め切る');
+  await host.until('![...document.querySelectorAll("button")].some(b=>/招待リンク|コピー/.test(b.textContent))');
+  await a.until('![...document.querySelectorAll("button")].some(b=>b.textContent==="招待リンク")');
+  await host.click('参加を受け付ける');
   await a.click('発表画面を開く');
+  // 前に同じコードのルームを作った鍵が残っていても、参加者として開ける
+  await b.eval(`localStorage.setItem('kekka.host.${room.code}', '${'0'.repeat(48)}');0`);
   await b.go(`${base}/host/${room.code}`);
+  await b.until('[...document.querySelectorAll("button")].some(b=>b.textContent==="音を出す")');
+  await b.click('音を出す');
+  await b.until('![...document.querySelectorAll("button")].some(b=>b.textContent==="音を出す")');
+  assert.equal(await b.eval(`localStorage.getItem('kekka.host.${room.code}')`), null);
   for (const p of phones) await p.until('document.querySelector(".qr") && [...document.images].every(i=>i.complete)');
-  await a.until('[...document.querySelectorAll("button")].some(b=>b.textContent==="発表"&&!b.disabled)');
   const seen = await buttons(a);
-  for (const t of ['設定を変える', '参加を締め切る', '×']) assert.ok(!seen.includes(t), t);
+  for (const t of ['発表', '設定を変える', '参加を締め切る', '×']) assert.ok(!seen.includes(t), t);
   await a.shot(`${out}/viewer-lobby.png`);
 
-  // 参加者が始めると、3つの画面で同時に始まる
-  await a.click('発表');
+  // 作った端末で始めると、3つの画面で同時に始まる
+  await host.click('発表');
   const pages = [host, a, b];
   await Promise.all(pages.map((p) => p.until('document.querySelectorAll(".pillar").length===2', 5000)));
   await Promise.all(pages.map((p) => p.until('[...document.querySelectorAll("button")].some(b=>b.textContent==="もう一度見る")', 30000)));

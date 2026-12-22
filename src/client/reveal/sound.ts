@@ -5,6 +5,11 @@ let out: GainNode | null = null;
 let noise: AudioBuffer | null = null;
 let limiter: DynamicsCompressorNode | null = null;
 let unlocked = false;
+const listeners = new Set<() => void>();
+
+/** 音を鳴らせる状態か（画面に一度も触れていないと、ブラウザは音を鳴らさない）。 */
+export const soundOn = () => ctx?.state === 'running';
+export const onSoundChange = (l: () => void) => (listeners.add(l), () => void listeners.delete(l));
 
 /** ボタンを押したときに呼ぶ（ブラウザは、操作のあとでないと音を鳴らせない）。 */
 export function unlockSound(): void {
@@ -42,7 +47,10 @@ export function resetSound(): void {
 function setup(): void {
   if (ctx === null) {
     ctx = new AudioContext();
-    ctx.addEventListener('statechange', wake);
+    ctx.addEventListener('statechange', () => {
+      wake();
+      listeners.forEach((l) => l());
+    });
     limiter = ctx.createDynamicsCompressor();
     limiter.connect(ctx.destination);
     resetSound();

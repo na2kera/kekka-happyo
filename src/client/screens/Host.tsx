@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { encode } from 'uqr';
 import { LIMITS, type ClientMessage, type HostView } from '../../shared/protocol.ts';
 import { go } from '../lib/router.ts';
@@ -7,9 +7,10 @@ import { ENDED_TEXT, ERROR_TEXT } from '../lib/text.ts';
 import { useRoom } from '../lib/useRoom.ts';
 import { ChoiceReveal } from '../reveal/ChoiceReveal.tsx';
 import { Plate, PLATE, ScoreReveal } from '../reveal/ScoreReveal.tsx';
-import { unlockSound } from '../reveal/sound.ts';
+import { onSoundChange, soundOn, unlockSound } from '../reveal/sound.ts';
 import { slotLayout, Stage } from '../reveal/Stage.tsx';
 import { ConfigForm } from './ConfigForm.tsx';
+import { Invite } from './Invite.tsx';
 
 // 発表が始まってから読み込むと間に合わないので、先に読んでおく
 for (const n of ['card-front', 'card-back', 'slot', 'banner', 'total-front', 'total-back', 'pillar', 'frame', 'frame-blue']) new Image().src = `/stage/${n}.webp`;
@@ -22,6 +23,17 @@ function helloFor(code: string): ClientMessage | null {
 }
 
 export default function Host({ code }: { code: string }) {
+  const [attempt, setAttempt] = useState(0);
+  // 前に作ったルームの鍵が残っていて断られたら、鍵を捨てて参加者として開き直す（コードは使い回される）
+  const onStale = useCallback(() => {
+    forget(`host.${code}`);
+    if (read('lastHost') === code) forget('lastHost');
+    setAttempt((n) => n + 1);
+  }, [code]);
+  return <Main key={attempt} code={code} onStale={onStale} />;
+}
+
+function Main({ code, onStale }: { code: string; onStale: () => void }) {
   const [hello] = useState(() => helloFor(code));
   const { view, ready, ended, error, send } = useRoom<HostView>(code, () => hello!, hello !== null);
   // まだルームに入っていない人は、名前を入れる画面へ
@@ -47,10 +59,11 @@ export default function Host({ code }: { code: string }) {
   // 期限が切れたルームの印は消す（最初の画面の「戻る」からも外れる）
   useEffect(() => {
     if (ended === 'kicked' || ended === 'noRoom') forget(`joined.${code}`);
-    if (ended !== 'noRoom' && ended !== 'badHost') return;
+    if (ended === 'badHost') onStale();
+    if (ended !== 'noRoom') return;
     forget(`host.${code}`);
     if (read('lastHost') === code) forget('lastHost');
-  }, [ended, code]);
+  }, [ended, code, onStale]);
 
   useEffect(() => {
     if (!ready) return;
@@ -144,6 +157,7 @@ function Lobby({ view, ready, onLock, onReveal, onKick, onEdit }: Omit<ShowProps
   const L = slotLayout(Math.max(players.length, 1));
   const entered = players.filter((p) => p.submitted).length;
   const waiting = players.filter((p) => !p.submitted).map((p) => p.name);
+  const sound = useSyncExternalStore(onSoundChange, soundOn);
   /** 「外す」を1度押した人。もう1度押すと外れる。 */
   const [sure, setSure] = useState<string | null>(null);
 
@@ -179,8 +193,10 @@ function Lobby({ view, ready, onLock, onReveal, onKick, onEdit }: Omit<ShowProps
       <div className="controls">
         {view.canManage ? <button className="secondary" onClick={() => onEdit('change')}>設定を変える</button> : <button className="secondary" onClick={() => go(`/r/${code}`)}>入力画面へ</button>}
         <span aria-live="polite">{players.length < LIMITS.minPlayers ? `${LIMITS.minPlayers}人から始められます` : `入力済み ${entered} / ${players.length}${waiting.length > 0 && waiting.length <= 3 ? `（あと ${waiting.join('、')}）` : ''}`}</span>
-        <button className="primary" disabled={!ready || !view.canReveal} onClick={onReveal}>発表</button>
+        {view.canManage && <button className="primary" disabled={!ready || !view.canReveal} onClick={onReveal}>発表</button>}
+        {!view.locked && <Invite code={code} title={config.title} />}
         {view.canManage && <button className="secondary" disabled={!ready} aria-pressed={view.locked} onClick={onLock}>{view.locked ? '参加を受け付ける' : '参加を締め切る'}</button>}
+        {!sound && <button className="secondary" onClick={unlockSound}>音を出す</button>}
         {document.fullscreenEnabled && (
           <button className="secondary" onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})}>全画面</button>
         )}

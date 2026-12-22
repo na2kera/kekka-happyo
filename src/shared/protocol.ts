@@ -22,7 +22,7 @@ export type Result = { id: string; name: string; value: number };
 
 export type HostView = {
   role: 'host';
-  /** 進行役（ルームを作った端末）か。参加者が開いた発表画面では false で、見ることと発表を始めることだけができる。 */
+  /** 進行役（ルームを作った端末）か。参加者が開いた発表画面では false で、見ることだけができる。 */
   canManage: boolean;
   code: string;
   phase: Phase;
@@ -44,6 +44,8 @@ export type PlayerView = {
   round: number;
   config: Config;
   me: { name: string; value: number | null };
+  /** 新しい人の参加を締め切っているか。 */
+  locked: boolean;
   /** この回の発表に自分が入っているか（発表中に入ってきた人は false）。 */
   inResults: boolean;
 };
