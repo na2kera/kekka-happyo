@@ -20,9 +20,11 @@ export function unlockSound(): void {
 const resume = () => void ctx?.resume().catch(() => {});
 
 // 別のアプリから戻ったときに、止まった音を戻す
-document.addEventListener('visibilitychange', () => {
+const wake = () => {
   if (unlocked && document.visibilityState === 'visible' && ctx?.state !== 'running') resume();
-});
+};
+document.addEventListener('visibilitychange', wake);
+window.addEventListener('pageshow', wake);
 
 /** 前の再生の音を、短く絞って止める。 */
 export function resetSound(): void {
@@ -40,6 +42,7 @@ export function resetSound(): void {
 function setup(): void {
   if (ctx === null) {
     ctx = new AudioContext();
+    ctx.addEventListener('statechange', wake);
     limiter = ctx.createDynamicsCompressor();
     limiter.connect(ctx.destination);
     resetSound();

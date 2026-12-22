@@ -31,10 +31,12 @@ export const canReveal = (s: RoomState) => s.results === null && s.players.lengt
 export function join(s: RoomState, id: string, token: string, rawName: string): Outcome {
   const name = cleanText(rawName, LIMITS.nameLength);
   if (name === null) return fail('badName');
+  const mine = s.players.some((p) => p.token === token);
+  // 名前を変えても入れないときは、先にそれを伝える
+  if (!mine && s.locked) return fail('locked');
+  if (!mine && s.players.length >= LIMITS.maxPlayers) return fail('full');
   if (s.players.some((p) => p.name === name && p.token !== token)) return fail('nameTaken');
-  if (s.players.some((p) => p.token === token)) return done({ ...s, players: s.players.map((p) => (p.token === token ? { ...p, name } : p)) });
-  if (s.locked) return fail('locked');
-  if (s.players.length >= LIMITS.maxPlayers) return fail('full');
+  if (mine) return done({ ...s, players: s.players.map((p) => (p.token === token ? { ...p, name } : p)) });
   return done({ ...s, players: [...s.players, { id, token, name, value: null }] });
 }
 

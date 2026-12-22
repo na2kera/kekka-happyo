@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { encode } from 'uqr';
 import { LIMITS, type HostView } from '../../shared/protocol.ts';
 import { go } from '../lib/router.ts';
-import { read } from '../lib/storage.ts';
+import { forget, read } from '../lib/storage.ts';
 import { ENDED_TEXT, ERROR_TEXT } from '../lib/text.ts';
 import { useRoom } from '../lib/useRoom.ts';
 import { ChoiceReveal } from '../reveal/ChoiceReveal.tsx';
@@ -22,6 +22,13 @@ export default function Host({ code }: { code: string }) {
   const round = view?.round;
   // 新しい回になったのを確かめてから、設定の画面を閉じる
   useEffect(() => setEditing(null), [round]);
+  /** 設定を送って、返事を待っている（その間に書き換えても届かないので、触れないようにする）。 */
+  const [sending, setSending] = useState(false);
+  useEffect(() => setSending(false), [round, error, ready]);
+  // 期限が切れたルームは、最初の画面の「戻る」から外す
+  useEffect(() => {
+    if ((ended === 'noRoom' || ended === 'badHost') && read('lastHost') === code) forget('lastHost');
+  }, [ended, code]);
 
   useEffect(() => {
     if (!ready) return;
@@ -53,8 +60,12 @@ export default function Host({ code }: { code: string }) {
               note={editing === 'change' && view.players.some((p) => p.submitted) ? 'いま入力済みの内容は消えます' : undefined}
               submitLabel="この内容で始める"
               busy={!ready}
+              sending={sending}
               onCancel={() => setEditing(null)}
-              onSubmit={(config) => send({ type: 'next', round: view.round, config })}
+              onSubmit={(config) => {
+                setSending(true);
+                send({ type: 'next', round: view.round, config });
+              }}
             />
           </div>
         </div>

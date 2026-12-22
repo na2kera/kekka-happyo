@@ -9,14 +9,20 @@ export function Player({ code }: { code: string }) {
   const [token] = useState(playerToken);
   const [known, setKnown] = useState(() => read(`joined.${code}`) !== null);
   const [name, setName] = useState(() => read('name') ?? '');
-  const { view, online, ready, ended, error, send } = useRoom<PlayerView>(code, () => (known ? { type: 'rejoin', token } : null));
+  /** 「入る」を押した名前。決まるまでは、ルームにつながない。 */
+  const [joining, setJoining] = useState<string | null>(null);
+  /** 「入る」の返事を待っている。 */
+  const [asked, setAsked] = useState(false);
+  const { view, online, ready, ended, error, send } = useRoom<PlayerView>(code, () => (known ? { type: 'rejoin', token } : { type: 'join', token, name: joining ?? '' }), known || joining !== null);
 
   useEffect(() => {
     if (view !== null) {
       write(`joined.${code}`, '1');
       setKnown(true);
+      setJoining(null);
     }
   }, [view, code]);
+  useEffect(() => setAsked(false), [view, error]);
   useEffect(() => {
     if (ended === 'kicked' || ended === 'noRoom' || error?.code === 'unknownPlayer') {
       forget(`joined.${code}`);
@@ -37,7 +43,10 @@ export function Player({ code }: { code: string }) {
     const join = (e: FormEvent) => {
       e.preventDefault();
       write('name', name.trim());
-      send({ type: 'join', token, name });
+      setJoining(name);
+      setAsked(true);
+      // すでにつながっている（名前を直して、もう一度入る）とき。つながっていなければ、つながったときに送られる
+      if (online) send({ type: 'join', token, name });
     };
     return (
       <main className="page">
@@ -47,9 +56,9 @@ export function Player({ code }: { code: string }) {
             名前
             <input value={name} maxLength={LIMITS.nameLength} onChange={(e) => setName(e.target.value)} autoComplete="nickname" autoFocus />
           </label>
-          <button className="primary" disabled={!online || name.trim() === ''}>入る</button>
+          <button className="primary" disabled={asked || name.trim() === ''}>{asked ? 'つないでいます…' : '入る'}</button>
         </form>
-        {error && <p className="error" role="alert">{ERROR_TEXT[error.code]}</p>}
+        {error && !asked && <p className="error" role="alert">{ERROR_TEXT[error.code]}</p>}
       </main>
     );
   }

@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { LIMITS, parseConfig, type Config } from '../../shared/protocol.ts';
 
-type Props = { initial?: Config; submitLabel: string; note?: string | undefined; busy?: boolean; onSubmit: (c: Config) => void; onCancel: () => void };
+type Props = { initial?: Config; submitLabel: string; note?: string | undefined; busy?: boolean; sending?: boolean; onSubmit: (c: Config) => void; onCancel: () => void };
 
-export function ConfigForm({ initial, submitLabel, note, busy = false, onSubmit, onCancel }: Props) {
+export function ConfigForm({ initial, submitLabel, note, busy = false, sending = false, onSubmit, onCancel }: Props) {
   const [mode, setMode] = useState<Config['mode']>(initial?.mode ?? 'score');
   const [title, setTitle] = useState(initial?.title ?? '');
   const [choices, setChoices] = useState(initial?.mode === 'choice' ? initial.choices : ['', '']);
@@ -17,7 +17,7 @@ export function ConfigForm({ initial, submitLabel, note, busy = false, onSubmit,
   };
 
   return (
-    <form className="form" onSubmit={submit}>
+    <form className="form" inert={sending} onSubmit={submit}>
       <div className="modes" role="radiogroup" aria-label="発表のしかた">
         {(['score', 'choice'] as const).map((m) => (
           <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)}>
@@ -51,7 +51,7 @@ export function ConfigForm({ initial, submitLabel, note, busy = false, onSubmit,
       )}
       {note && <p className="note">{note}</p>}
       {error && <p className="error" role="alert">{error}</p>}
-      <button className="primary" disabled={busy}>{submitLabel}</button>
+      <button className="primary" disabled={busy || sending}>{submitLabel}</button>
       <button type="button" className="plain" onClick={onCancel}>戻る</button>
     </form>
   );

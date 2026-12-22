@@ -1,5 +1,6 @@
 // サーバーを立て、本物の WebSocket で通しに確かめる。
 // vite の開発サーバーは、同時につなぐと中継でメッセージを落とすことがあるので、wrangler dev を直接使う。
+// -c を付けないと、ソースではなく前回のビルド（dist）が動いてしまう。
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,9 +12,11 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const tok = (c) => c.repeat(48);
 const dir = mkdtempSync(join(tmpdir(), 'kekka-test-'));
 let server;
+let gone;
 
 beforeAll(async () => {
-  server = spawn(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'dev', '--ip', '127.0.0.1', '--port', String(PORT), '--inspector-port', String(PORT + 10), '--assets', 'public', '--persist-to', dir, '--show-interactive-dev-session=false'], { stdio: 'ignore', env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } });
+  server = spawn(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'dev', '-c', 'wrangler.jsonc', '--ip', '127.0.0.1', '--port', String(PORT), '--inspector-port', String(PORT + 10), '--assets', 'public', '--persist-to', dir, '--show-interactive-dev-session=false'], { stdio: 'ignore', env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } });
+  gone = new Promise((ok) => server.on('exit', ok));
   for (let i = 0; i < 150; i++) {
     if (await fetch(`${BASE}/api/rooms/0000`).then((r) => r.ok, () => false)) return;
     await new Promise((r) => setTimeout(r, 200));
@@ -21,7 +24,6 @@ beforeAll(async () => {
   throw new Error('server did not start');
 });
 afterAll(async () => {
-  const gone = new Promise((ok) => server.on('exit', ok));
   server.kill();
   await gone;
   rmSync(dir, { recursive: true, force: true });
@@ -112,6 +114,8 @@ it('締め切ると新しい人は入れず、前からいる人は戻れる。1
   await until(() => a.errors.includes('notAllowed'));
   a.send({ type: 'lock', locked: true });
   await until(() => a.errors.length === 2);
+  a.send({ type: 'host', token: hostToken });
+  await until(() => a.errors.length === 3);
   host.send({ type: 'lock', locked: true });
   await until(() => host.view.locked);
   const b = connect(code, { type: 'join', token: tok('b'), name: 'い' });

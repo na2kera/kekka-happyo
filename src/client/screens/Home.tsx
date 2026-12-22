@@ -4,6 +4,8 @@ import { go } from '../lib/router.ts';
 import { read, write } from '../lib/storage.ts';
 import { ConfigForm } from './ConfigForm.tsx';
 
+const BUSY = 'アクセスが集中しています。1分ほど待って、もう一度お試しください';
+
 export function Home({ create }: { create: boolean }) {
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
@@ -25,6 +27,10 @@ export function Home({ create }: { create: boolean }) {
     setError('');
     try {
       const res = await fetch('/api/rooms', { method: 'POST', body: JSON.stringify(config) });
+      if (res.status === 429) {
+        setError(BUSY);
+        return setBusy(false);
+      }
       if (!res.ok) throw new Error(String(res.status));
       const room = (await res.json()) as CreateRoomResponse;
       write(`host.${room.code}`, room.hostToken);
@@ -41,9 +47,10 @@ export function Home({ create }: { create: boolean }) {
     setBusy(true);
     setError('');
     try {
-      const { exists } = (await (await fetch(`/api/rooms/${code}`)).json()) as { exists?: boolean };
+      const res = await fetch(`/api/rooms/${code}`);
+      const { exists } = (await res.json()) as { exists?: boolean };
       if (exists) return go(`/r/${code}`);
-      setError('そのコードのルームは見つかりません');
+      setError(res.status === 429 ? BUSY : res.ok ? 'そのコードのルームは見つかりません' : '通信できませんでした');
     } catch {
       setError('通信できませんでした');
     }
@@ -54,7 +61,7 @@ export function Home({ create }: { create: boolean }) {
     <main className="page">
       <h1>結果発表</h1>
       {create ? (
-        <ConfigForm submitLabel="ルームを作る" busy={busy} onSubmit={make} onCancel={() => go('/')} />
+        <ConfigForm submitLabel="ルームを作る" sending={busy} onSubmit={make} onCancel={() => go('/')} />
       ) : (
         <>
           <form className="form" onSubmit={enter}>

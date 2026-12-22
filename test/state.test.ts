@@ -18,6 +18,8 @@ describe('参加', () => {
   it('締め切り後は断る。前からいる人は戻れる', () => {
     const s = { ...withPlayers(2), locked: true };
     expect(join(s, "x", "x", "x")).toEqual({ ok: false, error: "locked" });
+    // 名前が重なっていても、締め切りのほうを伝える
+    expect(join(s, "x", "x", "人0")).toEqual({ ok: false, error: "locked" });
     expect(join(s, "x", "t0", "人0").ok).toBe(true);
   });
   it('10人まで。11人目は断る', () => expect(join(withPlayers(10), 'x', 'x', 'x')).toEqual({ ok: false, error: 'full' }));

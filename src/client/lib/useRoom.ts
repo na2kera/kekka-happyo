@@ -9,8 +9,8 @@ const SILENCE_MS = 15_000;
 
 const endedBy = (code: number): Ended | null => (Object.entries(CLOSE).find(([, c]) => c === code)?.[0] as Ended | undefined) ?? null;
 
-/** hello は、つながるたびに最初に送る内容。null なら何も送らずに待つ。 */
-export function useRoom<V extends View>(code: string, hello: () => ClientMessage | null) {
+/** hello は、つながるたびに最初に送る内容。active が false の間はつながない。 */
+export function useRoom<V extends View>(code: string, hello: () => ClientMessage, active = true) {
   const [view, setView] = useState<V | null>(null);
   const [online, setOnline] = useState(false);
   /** いまの接続で席に着いている（操作が届く）。 */
@@ -22,6 +22,7 @@ export function useRoom<V extends View>(code: string, hello: () => ClientMessage
   helloRef.current = hello;
 
   useEffect(() => {
+    if (!active) return;
     let stopped = false;
     let attempt = 0;
     let retry = 0;
@@ -59,12 +60,9 @@ export function useRoom<V extends View>(code: string, hello: () => ClientMessage
       alive();
       ws.onopen = () => {
         setOnline(true);
-        const first = helloRef.current();
-        if (first !== null) {
-          ws.send(JSON.stringify(first));
-          // 最初の挨拶に返事がなければ、つなぎ直す
-          greeting = window.setTimeout(() => lost(0), 5000);
-        }
+        ws.send(JSON.stringify(helloRef.current()));
+        // 最初の挨拶に返事がなければ、つなぎ直す
+        greeting = window.setTimeout(() => lost(0), 5000);
         ping = window.setInterval(() => ws.readyState === WebSocket.OPEN && ws.send('ping'), PING_MS);
       };
       ws.onmessage = (e) => {
@@ -115,8 +113,10 @@ export function useRoom<V extends View>(code: string, hello: () => ClientMessage
       const ws = socket.current;
       socket.current = null;
       ws?.close();
+      setOnline(false);
+      setReady(false);
     };
-  }, [code]);
+  }, [code, active]);
 
   const send = useCallback((msg: ClientMessage): void => {
     if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(msg));

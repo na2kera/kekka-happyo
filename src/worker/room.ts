@@ -126,6 +126,7 @@ export class Room extends DurableObject<Env> {
 
     switch (msg.type) {
       case 'host':
+        if (who.role === 'player') return error('notAllowed');
         if (msg.token !== s.hostToken) return this.close(ws, CLOSE.badHost, 'bad host');
         this.bind(ws, { role: 'host' });
         return this.broadcast(s);
