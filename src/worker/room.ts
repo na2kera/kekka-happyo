@@ -1,0 +1,168 @@
+// 1ルーム = 1つの Durable Object。状態はストレージに置き、入力のたびに読み直す（休止から戻っても続けられる）。
+
+import { DurableObject } from 'cloudflare:workers';
+import { CLOSE, type Config, type ErrorCode, type ServerMessage } from '../shared/protocol.ts';
+import { hostView, join, kick, newRoom, next, parseMessage, playerView, reveal, setValue, type Outcome, type RoomState } from './state.ts';
+
+/** 最後の操作からこの時間がたったらルームを消し、コードを空ける。 */
+const IDLE_MS = 6 * 60 * 60 * 1000;
+const MAX_SOCKETS = 30;
+
+type Who = { role: 'none' } | { role: 'host' } | { role: 'player'; id: string };
+
+export class Room extends DurableObject<Env> {
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+  }
+
+  private load(): RoomState | null {
+    return this.ctx.storage.kv.get<RoomState>('room') ?? null;
+  }
+
+  private save(s: RoomState): void {
+    this.ctx.storage.kv.put('room', s);
+    void this.ctx.storage.setAlarm(Date.now() + IDLE_MS);
+  }
+
+  /** ルームを作る。このコードが使用中なら false。 */
+  async create(code: string, hostToken: string, config: Config): Promise<boolean> {
+    if (this.load() !== null) return false;
+    this.save(newRoom(code, hostToken, config));
+    return true;
+  }
+
+  async exists(): Promise<boolean> {
+    return this.load() !== null;
+  }
+
+  override async fetch(): Promise<Response> {
+    const { 0: client, 1: server } = new WebSocketPair();
+    // ブラウザは接続時の HTTP の状態番号を読めないので、一度つないでから理由の番号で閉じる
+    if (this.load() === null) {
+      server.accept();
+      server.close(CLOSE.noRoom, 'no room');
+    } else if (this.ctx.getWebSockets().length >= MAX_SOCKETS) {
+      return new Response('too many connections', { status: 429 });
+    } else {
+      this.ctx.acceptWebSocket(server);
+      this.setWho(server, { role: 'none' });
+    }
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  private who(ws: WebSocket): Who {
+    return (ws.deserializeAttachment() as Who | null) ?? { role: 'none' };
+  }
+  private setWho(ws: WebSocket, who: Who): void {
+    ws.serializeAttachment(who);
+  }
+
+  private send(ws: WebSocket, msg: ServerMessage): void {
+    try {
+      ws.send(JSON.stringify(msg));
+    } catch {
+      // 閉じかけの接続
+    }
+  }
+
+  private close(ws: WebSocket, code: number, reason: string): void {
+    this.setWho(ws, { role: 'none' });
+    try {
+      ws.close(code, reason);
+    } catch {
+      // すでに閉じている
+    }
+  }
+
+  private broadcast(s: RoomState, except?: WebSocket): void {
+    const sockets = this.ctx.getWebSockets().filter((ws) => ws !== except && ws.readyState === WebSocket.OPEN);
+    const connected = new Set<string>();
+    for (const ws of sockets) {
+      const w = this.who(ws);
+      if (w.role === 'player') connected.add(w.id);
+    }
+    for (const ws of sockets) {
+      const w = this.who(ws);
+      const view = w.role === 'host' ? hostView(s, connected) : w.role === 'player' ? playerView(s, w.id) : null;
+      if (view !== null) this.send(ws, { type: 'state', view });
+    }
+  }
+
+  /** この接続を席に結びつける。同じ席の古い接続は閉じる。 */
+  private bind(ws: WebSocket, who: Who): void {
+    for (const other of this.ctx.getWebSockets()) {
+      if (other === ws) continue;
+      const o = this.who(other);
+      if (o.role === who.role && (o.role !== 'player' || (who.role === 'player' && o.id === who.id))) this.close(other, CLOSE.replaced, 'replaced');
+    }
+    this.setWho(ws, who);
+  }
+
+  override async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer): Promise<void> {
+    const s = this.load();
+    if (s === null) return this.close(ws, CLOSE.noRoom, 'no room');
+    const error = (code: ErrorCode) => this.send(ws, { type: 'error', code });
+    const msg = typeof raw === 'string' ? parseMessage(raw) : null;
+    if (msg === null) return error('badMessage');
+    const who = this.who(ws);
+
+    const apply = (out: Outcome) => {
+      if (!out.ok) return error(out.error);
+      this.save(out.state);
+      this.broadcast(out.state);
+    };
+
+    switch (msg.type) {
+      case 'host':
+        if (msg.token !== s.hostToken) return this.close(ws, CLOSE.badHost, 'bad host');
+        this.bind(ws, { role: 'host' });
+        return this.broadcast(s);
+      case 'join':
+      case 'rejoin': {
+        if (who.role === 'host') return error('notAllowed');
+        let state = s;
+        if (msg.type === 'join') {
+          const out = join(s, crypto.randomUUID(), msg.token, msg.name);
+          if (!out.ok) return error(out.error);
+          state = out.state;
+        }
+        const me = state.players.find((p) => p.token === msg.token);
+        if (me === undefined) return error('unknownPlayer');
+        if (state !== s) this.save(state);
+        this.bind(ws, { role: 'player', id: me.id });
+        return this.broadcast(state);
+      }
+      case 'submit':
+      case 'withdraw':
+        if (who.role !== 'player') return error('notAllowed');
+        return apply(setValue(s, who.id, msg.round, msg.type === 'submit' ? msg.value : null));
+      case 'reveal':
+        return who.role === 'host' ? apply(reveal(s, msg.round)) : error('notAllowed');
+      case 'next':
+        return who.role === 'host' ? apply(next(s, msg.round, msg.config)) : error('notAllowed');
+      case 'kick': {
+        if (who.role !== 'host') return error('notAllowed');
+        for (const other of this.ctx.getWebSockets()) {
+          const o = this.who(other);
+          if (o.role === 'player' && o.id === msg.id) this.close(other, CLOSE.kicked, 'kicked');
+        }
+        return apply({ ok: true, state: kick(s, msg.id) });
+      }
+    }
+  }
+
+  override async webSocketClose(ws: WebSocket): Promise<void> {
+    const s = this.load();
+    if (s !== null) this.broadcast(s, ws);
+  }
+
+  override async webSocketError(ws: WebSocket): Promise<void> {
+    await this.webSocketClose(ws);
+  }
+
+  override async alarm(): Promise<void> {
+    for (const ws of this.ctx.getWebSockets()) this.close(ws, CLOSE.noRoom, 'expired');
+    await this.ctx.storage.deleteAll();
+  }
+}

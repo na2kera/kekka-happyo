@@ -1,0 +1,84 @@
+// ルームとの WebSocket。切れたら自動でつなぎ直す。
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { CLOSE, type ClientMessage, type ErrorCode, type ServerMessage, type View } from '../../shared/protocol.ts';
+
+export type Ended = 'replaced' | 'kicked' | 'noRoom' | 'badHost';
+const PING_MS = 5_000;
+const SILENCE_MS = 15_000;
+
+const endedBy = (code: number): Ended | null => (Object.entries(CLOSE).find(([, c]) => c === code)?.[0] as Ended | undefined) ?? null;
+
+/** hello は、つながるたびに最初に送る内容。null なら何も送らずに待つ。 */
+export function useRoom<V extends View>(code: string, hello: () => ClientMessage | null) {
+  const [view, setView] = useState<V | null>(null);
+  const [online, setOnline] = useState(false);
+  const [ended, setEnded] = useState<Ended | null>(null);
+  const [error, setError] = useState<{ code: ErrorCode; n: number } | null>(null);
+  const socket = useRef<WebSocket | null>(null);
+  const helloRef = useRef(hello);
+  helloRef.current = hello;
+
+  useEffect(() => {
+    let stopped = false;
+    let attempt = 0;
+    let retry = 0;
+    let ping = 0;
+    let silence = 0;
+
+    const connect = () => {
+      const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/rooms/${code}/ws`);
+      socket.current = ws;
+      const lost = (closeCode: number) => {
+        if (socket.current !== ws) return;
+        socket.current = null;
+        clearInterval(ping);
+        clearTimeout(silence);
+        setOnline(false);
+        ws.close();
+        const why = endedBy(closeCode);
+        if (why !== null) return setEnded(why);
+        if (!stopped) retry = window.setTimeout(connect, Math.min(8000, 500 * 2 ** attempt++));
+      };
+      const alive = () => {
+        clearTimeout(silence);
+        silence = window.setTimeout(() => lost(0), SILENCE_MS);
+      };
+      alive();
+      ws.onopen = () => {
+        attempt = 0;
+        setOnline(true);
+        const first = helloRef.current();
+        if (first !== null) ws.send(JSON.stringify(first));
+        ping = window.setInterval(() => ws.readyState === WebSocket.OPEN && ws.send('ping'), PING_MS);
+      };
+      ws.onmessage = (e) => {
+        if (socket.current !== ws) return;
+        alive();
+        if (e.data === 'pong') return;
+        const msg = JSON.parse(e.data as string) as ServerMessage;
+        if (msg.type === 'state') {
+          setView(msg.view as V);
+          setError(null);
+        } else setError((old) => ({ code: msg.code, n: (old?.n ?? 0) + 1 }));
+      };
+      ws.onclose = (e) => lost(e.code);
+    };
+    connect();
+    return () => {
+      stopped = true;
+      clearTimeout(retry);
+      clearTimeout(silence);
+      clearInterval(ping);
+      const ws = socket.current;
+      socket.current = null;
+      ws?.close();
+    };
+  }, [code]);
+
+  const send = useCallback((msg: ClientMessage): void => {
+    if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(msg));
+  }, []);
+
+  return { view, online, ended, error, send };
+}

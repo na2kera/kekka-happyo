@@ -1,0 +1,61 @@
+import { useState, type FormEvent } from 'react';
+import type { Config, CreateRoomResponse } from '../../shared/protocol.ts';
+import { go } from '../lib/router.ts';
+import { write } from '../lib/storage.ts';
+import { ConfigForm } from './ConfigForm.tsx';
+
+export function Home({ create }: { create: boolean }) {
+  const [code, setCode] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const make = async (config: Config) => {
+    setBusy(true);
+    setError('');
+    try {
+      const res = await fetch('/api/rooms', { method: 'POST', body: JSON.stringify(config) });
+      if (!res.ok) throw new Error(String(res.status));
+      const room = (await res.json()) as CreateRoomResponse;
+      write(`host.${room.code}`, room.hostToken);
+      go(`/host/${room.code}`);
+    } catch {
+      setError('ルームを作れませんでした。通信を確かめて、もう一度お試しください');
+      setBusy(false);
+    }
+  };
+
+  const enter = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const { exists } = (await (await fetch(`/api/rooms/${code}`)).json()) as { exists?: boolean };
+      if (exists) return go(`/r/${code}`);
+      setError('そのコードのルームは見つかりません');
+    } catch {
+      setError('通信できませんでした');
+    }
+    setBusy(false);
+  };
+
+  return (
+    <main className="page">
+      <h1>結果発表</h1>
+      {create ? (
+        <ConfigForm submitLabel="ルームを作る" busy={busy} onSubmit={make} onCancel={() => go('/')} />
+      ) : (
+        <>
+          <form className="form" onSubmit={enter}>
+            <label>
+              ルームコード
+              <input className="code" inputMode="numeric" autoComplete="off" maxLength={4} value={code} onChange={(e) => setCode(e.target.value.normalize('NFKC').replace(/\D/g, ''))} placeholder="0000" />
+            </label>
+            <button className="primary" disabled={busy || code.length !== 4}>参加する</button>
+          </form>
+          <button className="secondary" onClick={() => go('/new')}>メイン画面を作る</button>
+        </>
+      )}
+      {error && <p className="error" role="alert">{error}</p>}
+    </main>
+  );
+}

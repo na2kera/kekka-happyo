@@ -1,0 +1,8 @@
+packages:
+  - .
+onlyBuiltDependencies:
+  - esbuild
+  - workerd
+  - sharp
+
+useNodeVersion: 22.13.1

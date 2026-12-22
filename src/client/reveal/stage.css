@@ -1,0 +1,60 @@
+/* 舞台（1920×1080 の固定の座標） */
+.viewport { position: fixed; inset: 0; overflow: hidden; background: #000; }
+.stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; overflow: hidden; user-select: none; }
+.stage > .window { position: absolute; left: 160px; top: 96px; width: 1600px; height: 846px; background: #0a0302; overflow: hidden; }
+.stage.night > .window { background: #05051c; }
+.stage .fire { width: 100%; height: 100%; display: block; }
+.stage .frame { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage .layer { position: absolute; inset: 0; }
+.stage .layer > * { position: absolute; }
+.stage .topic { position: absolute; left: 36px; top: 22px; display: flex; align-items: center; gap: 22px; height: 66px; white-space: nowrap; font-weight: 900; z-index: 30; }
+.stage .topic b { padding: 0 30px; font-size: 40px; line-height: 62px; background: #c4102c; border: 3px solid #ffd66b; border-radius: 34px; color: #fff; }
+.stage .topic span { color: #fff; -webkit-text-stroke: 10px #14070a; paint-order: stroke fill; }
+
+/* 題字 */
+.judge { left: 0; right: 0; top: 380px; display: flex; justify-content: center; gap: 14px; perspective: 1600px; font: italic 900 250px/1 Archivo, sans-serif; font-stretch: 125%; }
+.judge span { --shine: 50%; position: relative; color: transparent; -webkit-text-stroke: 26px #a7adb1; paint-order: stroke; filter: drop-shadow(0 3px 0 #f4f7f8) drop-shadow(0 8px 0 #4b5054) drop-shadow(0 10px 6px #000a); }
+.judge span::after { content: attr(data-c); position: absolute; inset: 0; -webkit-text-stroke: 0; background: linear-gradient(105deg, #b34700 0 calc(var(--shine) - 34%), #f0a400 calc(var(--shine) - 14%), #fff7a8 var(--shine), #f5b200 calc(var(--shine) + 14%), #a53d00 calc(var(--shine) + 38%)); background-clip: text; }
+
+/* 得点の札 */
+.card { left: 0; top: 0; width: 500px; height: 358px; transform-style: preserve-3d; }
+.face { position: absolute; inset: 0; display: grid; place-items: center; background: center / 100% 100% no-repeat; backface-visibility: hidden; }
+.face.front { transform: rotateY(180deg); }
+.card .back { background-image: url(/stage/card-back.png); }
+.card .front { background-image: url(/stage/card-front.png); }
+.number { --shine: 45%; font-family: Archivo, sans-serif; font-weight: 900; line-height: 1; letter-spacing: -0.03em; color: transparent; background: linear-gradient(112deg, #c9a22e 0 calc(var(--shine) - 26%), #fffbe0 var(--shine), #d9b544 calc(var(--shine) + 26%), #b98d1c); background-clip: text; filter: drop-shadow(0 0 1px #6d4c08) drop-shadow(0 3px 0 #7d5a10); }
+.plate { left: 0; top: 0; width: 340px; height: 84px; display: grid; place-items: center; background: #0b0907; border: 3px solid #a98532; box-shadow: inset 0 0 0 3px #0b0907, inset 0 0 0 4px #6b5220, 0 3px 6px #0009; white-space: nowrap; font-weight: 900; color: #f3e35c; }
+.slot { left: 0; top: 0; }
+.banner { left: 0; top: 0; width: 1000px; height: 140px; display: grid; place-items: center; background: url(/stage/banner.png) center / 100% 100% no-repeat; font-weight: 900; font-style: italic; white-space: nowrap; color: #ffe92a; z-index: 25; }
+.total { left: 0; top: 0; width: 690px; height: 415px; transform-style: preserve-3d; z-index: 24; }
+.total .back { background-image: url(/stage/total-back.png); }
+.total .front { background-image: url(/stage/total-front.png); }
+.total b { --edge: #e60012; font-family: Archivo, sans-serif; font-weight: 900; line-height: 1; letter-spacing: -0.02em; -webkit-text-stroke: 16px var(--edge); paint-order: stroke fill; text-shadow: 0 0 22px var(--edge); }
+
+/* 選択肢の柱 */
+.pillar img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.shaft { position: absolute; left: 17%; right: 17%; top: 22%; bottom: 13%; overflow: hidden; }
+.strip { display: flex; height: 100%; }
+.side { flex: 1; display: grid; place-items: center; background: linear-gradient(90deg, #0005, #0000 22% 78%, #0005), var(--face); }
+.side span { writing-mode: vertical-rl; text-orientation: upright; white-space: nowrap; line-height: 1; font-weight: 900; color: var(--fill); -webkit-text-stroke: 0.13em var(--edge); paint-order: stroke fill; }
+.side.name { --face: #12131f; --fill: #fff; --edge: #12131f; }
+.flash { position: absolute; inset: 0; opacity: 0; background: var(--flash); mix-blend-mode: hard-light; mask: url(/stage/pillar.png) center / 100% 100% no-repeat, linear-gradient(#000 0 0) 50% 60% / 66% 65% no-repeat; }
+.sparks { inset: 0; width: 1920px; height: 1080px; pointer-events: none; }
+.surge { left: 0; right: 0; top: 0; bottom: 0; opacity: 0; background: linear-gradient(90deg, #35a4ff66, #0000 14% 86%, #35a4ff66); mix-blend-mode: screen; }
+
+/* 入力待ち */
+.lobby { left: 230px; right: 230px; top: 150px; height: 520px; display: flex; align-items: center; justify-content: center; gap: 90px; }
+.lobby .qr { width: 400px; height: 400px; background: #fff; padding: 34px; shape-rendering: crispEdges; }
+.lobby dl { margin: 0; }
+.lobby dt { font-size: 38px; font-weight: 900; color: #ffe92a; -webkit-text-stroke: 8px #14070a; paint-order: stroke fill; }
+.lobby dd { margin: 0 0 14px; font: 900 220px/1 Archivo, sans-serif; letter-spacing: 0.04em; color: #fff; -webkit-text-stroke: 16px #14070a; paint-order: stroke fill; }
+.lobby .url { font-size: 30px; line-height: 1.2; letter-spacing: 0; -webkit-text-stroke: 7px #14070a; }
+.seat { transform: translate(-50%, -50%); transition: filter 0.3s; }
+.seat.waiting { filter: grayscale(0.85) brightness(0.5); }
+.seat .kick { position: absolute; inset: 0; width: 100%; border: 0; background: none; opacity: 0; font-size: 26px; font-weight: 900; color: #fff; }
+.seat .kick:hover, .seat .kick:focus-visible { opacity: 1; background: #000b; }
+.controls { position: fixed; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; justify-content: center; align-items: center; gap: 12px; z-index: 50; }
+.controls button { min-height: 52px; padding: 8px 26px; font-size: 20px; }
+.controls span { padding: 10px 18px; background: #000c; font-size: 20px; }
+.sheet { position: fixed; inset: 0; overflow: auto; background: #000c; z-index: 60; display: grid; place-items: center; padding: 20px; }
+.sheet > div { width: min(440px, 100%); padding: 24px; background: var(--ink); border: 2px solid var(--line); }
