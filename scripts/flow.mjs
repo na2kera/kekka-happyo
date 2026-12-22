@@ -66,6 +66,10 @@ try {
   await host.click('発表');
   await text(phones[0], 'メイン画面を見てください');
   await host.until('document.querySelectorAll(".card").length===3');
+  // 題字は開発用の画面で正しくても、公開用のビルドでCSSが壊れることがあるので、ここで大きさと書体を見る
+  await host.until('document.querySelector(".judge .lit")?.checkVisibility({ visibilityProperty: true })');
+  assert.deepEqual(await host.eval('(()=>{const s=getComputedStyle(document.querySelector(".judge b"));return [s.fontSize,s.fontStyle,s.fontWeight,s.fontStretch,document.fonts.check(s.font,"JUDGE")]})()'), ['250px', 'italic', '900', '125%', true]);
+  await host.shot(`${out}/flow-title.png`);
   await host.until('[...document.querySelectorAll("button")].some(b=>b.textContent==="次のお題へ")', 40000);
   assert.deepEqual(await host.eval('[...document.querySelectorAll(".number,.total b")].map(e=>e.textContent)'), ['97', '100', '0', '197']);
   await host.shot(`${out}/flow-score-end.png`);

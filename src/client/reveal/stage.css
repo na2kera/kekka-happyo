@@ -15,8 +15,9 @@
 .stage .topic span { font-style: italic; color: #fff; -webkit-text-stroke: 10px #14070a; paint-order: stroke fill; }
 
 /* 題字。側面の金属を重ね、前と後ろに文字の面を置く */
-.judge { left: 0; right: 0; top: 380px; display: flex; justify-content: center; gap: 6px; perspective: 1600px; font: italic 900 250px/1 Archivo, sans-serif; font-stretch: 125%; }
-.letter { position: relative; transform-style: preserve-3d; color: transparent; --a: #c98416; --b: #8a4a08; --c: #ffe21c; --d: #ffb400; }
+/* 字の幅は .letter に書く。font と同じ所に書くと、公開用のビルドで1つにまとめられて font ごと無効になる */
+.judge { left: 0; right: 0; top: 380px; display: flex; justify-content: center; gap: 6px; perspective: 1600px; font: italic 900 250px/1 Archivo, sans-serif; }
+.letter { font-stretch: 125%; position: relative; transform-style: preserve-3d; color: transparent; --a: #c98416; --b: #8a4a08; --c: #ffe21c; --d: #ffb400; }
 .letter > * { position: absolute; inset: 0; font: inherit; -webkit-text-stroke: 44px #3a3d3e; paint-order: stroke; }
 .letter > i:first-child { position: relative; display: block; }
 .letter > i:nth-child(3n) { -webkit-text-stroke-color: #565b5d; }

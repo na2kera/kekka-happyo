@@ -165,6 +165,8 @@ function Lobby({ view, ready, onLock, onReveal, onKick, onEdit }: Omit<ShowProps
     <>
       <Stage kind={config.mode === 'score' ? 'fire' : 'night'} title={config.title} light={light}>
         <div className="layer">
+          {/* 題字の書体を先に読み込んでおく。発表が始まってから届くと、途中で字の形が変わる */}
+          <span aria-hidden style={{ visibility: 'hidden', font: 'italic 900 10px Archivo' }}>JUDGE</span>
           <div className="lobby">
             <Qr text={`${location.origin}/r/${code}`} />
             <dl>
