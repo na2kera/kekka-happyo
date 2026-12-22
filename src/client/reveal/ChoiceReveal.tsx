@@ -72,8 +72,8 @@ export function ChoiceReveal({ title, choices, results: given, instant, onDone, 
           .to(e, { flash: 0, duration: 0.5, ease: 'power1.in' }, at + 0.8)
           .to(e, { burn: 1, duration: 0.5 }, at + 0.8)
           .to(flashes[i]!, { opacity: 0, duration: 0.5, ease: 'power1.in' }, at + 0.8)
-          .to(heat, { value: 0.6, duration: 0.45 }, at + 0.8)
-          .to(heat, { value: 0.15, duration: 0.6 }, at + 1.35);
+          .to(heat, { value: 0.95, duration: 0.45 }, at + 0.8)
+          .to(heat, { value: 0.2, duration: 0.6 }, at + 1.35);
         at += 2;
       });
 
@@ -97,12 +97,19 @@ export function ChoiceReveal({ title, choices, results: given, instant, onDone, 
     };
   }, [results, emitters, heat, instant, onTimeline]);
 
-  const faceStyle = (text: string): CSSProperties => ({ fontSize: fitSize(text, L.height * 0.545, L.width * 0.44) });
+  const faceStyle = (text: string): CSSProperties => {
+    // 短い名前は字間をあけて、柱の面の縦いっぱいに近づける
+    const fontSize = fitSize(text, L.height * 0.64, L.width * 0.52);
+    const length = [...text].length;
+    const gap = length > 1 ? Math.max(0, Math.min(fontSize * 0.55, (L.height * 0.6 - fontSize * length) / (length - 1))) : 0;
+    return { fontSize, letterSpacing: gap, marginBottom: -gap };
+  };
 
   return (
     <Stage kind="night" title={title} heat={heat}>
       <div ref={root} className="layer">
         <div className="surge" />
+        <div className="clip">
         {results.map((r, i) => {
           const faces = spinFaces(r.value, names.length);
           return (
@@ -122,11 +129,12 @@ export function ChoiceReveal({ title, choices, results: given, instant, onDone, 
                   })}
                 </div>
               </div>
-              <img src="/stage/pillar.png" alt="" />
+              <img src="/stage/pillar.webp" alt="" />
               <div className="flash" style={{ '--flash': CHOICE_COLORS[r.value]!.flash } as CSSProperties} />
             </div>
           );
         })}
+        </div>
         <Sparks emitters={emitters} />
       </div>
     </Stage>

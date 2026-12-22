@@ -19,17 +19,20 @@ void main(){
   vec2 uv=gl_FragCoord.xy/res; vec2 p=vec2(uv.x*res.x/res.y,uv.y);
   float sp=mix(.55,.16,night);
   vec2 w=vec2(fbm(p*2.2+vec2(0.,-t*sp)),fbm(p*2.2+vec2(5.2,-t*sp*1.3)))-.5;
-  vec2 q=p*vec2(2.4,1.5)+w*1.5+vec2(0.,-t*sp*1.7);
+  vec2 q=p*vec2(3.1,1.15)+w*1.35+vec2(0.,-t*sp*1.7);
   float f=ridge(q)*1.15+fbm(q*2.3+w)*.35;
-  float mask=smoothstep(.30,.72,fbm(p*1.3+vec2(t*.05,-t*sp*.5))+.14*heat);
-  f=smoothstep(.42,1.12,f*mask*(.72+.5*heat)+.2*heat*mask);
+  float mask=smoothstep(.30,.72,fbm(p*vec2(1.9,.75)+vec2(t*.05,-t*sp*.5))+.14*heat);
+  f=smoothstep(.40,1.30,f*mask*(.72+.5*heat)+.2*heat*mask);
   // 赤 → 橙 → 黄。夜は紺の地に、赤と紫の筋
-  vec3 fire=mix(vec3(.05,.004,.0),vec3(.78,.03,.01),smoothstep(0.,.35,f));
-  fire=mix(fire,vec3(1.,.36,.03),smoothstep(.3,.68,f)); fire=mix(fire,vec3(1.,.86,.4),smoothstep(.7,1.,f));
+  vec3 fire=mix(vec3(.05,.004,.0),vec3(.80,.02,.01),smoothstep(0.,.42,f));
+  fire=mix(fire,vec3(1.,.27,.03),smoothstep(.42,.86,f)); fire=mix(fire,vec3(1.,.72,.26),smoothstep(.86,1.12,f));
   float hue=smoothstep(.35,.65,fbm(p*1.1+9.+t*.04));
   vec3 tint=mix(vec3(.95,.03,.13),vec3(.5,.05,.85),hue);
-  vec3 dark=mix(vec3(.012,.012,.07),vec3(.03,.03,.16),fbm(p*1.5-t*.03));
-  vec3 nightc=dark+tint*smoothstep(.05,.8,f)*(.35+1.2*heat)+vec3(1.,.5,.55)*smoothstep(.75,1.,f)*heat;
+  vec3 dark=mix(vec3(.02,.02,.12),vec3(.05,.045,.27),fbm(p*1.5-t*.03));
+  // 夜の炎は面にせず、細い筋だけを見せる
+  float r=ridge(p*vec2(1.5,2.1)+w*2.2+vec2(t*.05,-t*.22)); float wisp=pow(smoothstep(.45,1.05,r),2.2);
+  float veil=smoothstep(.42,.75,fbm(p*1.4+w*1.5+vec2(0.,-t*.1)));
+  vec3 nightc=dark+tint*(veil*(.10+.42*heat)+wisp*(.35+1.1*heat))+vec3(1.,.55,.6)*wisp*wisp*heat*.6;
   vec3 c=mix(fire,nightc,night);
   // 火の粉
   for(int i=0;i<3;i++){ float k=float(i); vec2 g=p*(7.+k*4.); g.y-=t*(1.6+k*.7); g.x+=sin(t*.8+g.y*.7+k)*.35; vec2 id=floor(g);

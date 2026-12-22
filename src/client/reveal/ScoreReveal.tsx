@@ -47,7 +47,7 @@ export function ScoreReveal({ title, results: given, instant, onDone, onTimeline
         const d = i - 2;
         tl.to(el, { x: d * 330 + (i % 2 ? 120 : -90), y: i % 2 ? -420 : 380, z: 900, rotationX: 200 + i * 70, rotationY: d * 130 + 90, duration: 0.5, ease: 'power2.in' }, burst + Math.abs(d) * 0.03);
       });
-      tl.set('.judge', { autoAlpha: 0 }, burst + 0.52).to(heat, { value: 0.25, duration: 0.8 }, burst);
+      tl.set('.judge', { autoAlpha: 0 }, burst + 0.52).to(heat, { value: 0.5, duration: 0.8 }, burst);
 
       // 3. 枠が左から並ぶ
       const line = burst + 0.6;
@@ -73,7 +73,7 @@ export function ScoreReveal({ title, results: given, instant, onDone, onTimeline
           .to(plate, { y: CENTER_Y + 238, scale: 1, duration: 0.25 }, at + 0.88)
           .call(play, ['hit'], at + 1.0)
           .fromTo(shines[i]!, { '--shine': '130%' }, { '--shine': '-30%', duration: 0.7, ease: 'none' }, at + 1.0)
-          .fromTo(heat, { value: 0.55 }, { value: 0.25, duration: 0.9, immediateRender: false }, at + 1.0)
+          .fromTo(heat, { value: 0.8 }, { value: 0.5, duration: 0.9, immediateRender: false }, at + 1.0)
           // 収納
           .to(card, { x: L.x(i), y: L.cardY, scale: small, duration: 0.25, ease: 'power2.in' }, at + 1.95)
           .to(plate, { x: L.x(i), y: L.plateY, scale: plateSmall, duration: 0.25, ease: 'power2.in' }, at + 1.95)
@@ -93,6 +93,8 @@ export function ScoreReveal({ title, results: given, instant, onDone, onTimeline
         .call(play, ['roll'], at + 1.25)
         .fromTo('.total', { scale: 3.4, rotationY: -20 }, { scale: 0.95, rotationY: 0, duration: 0.25, ease: 'power3.in' }, at + 1.25)
         .to('.total', { rotationY: 540, duration: 0.75, ease: 'power1.inOut' }, at + 1.5)
+        // 1周目は両面とも紋章にしておき、合計が先に見えないようにする
+        .set('.total .cover', { visibility: 'hidden' }, at + 1.94)
         // 12. 合計
         .to('.total', { scale: 1.06, duration: 0.12, yoyo: true, repeat: 1 }, at + 2.2)
         .call(play, ['total'], at + 2.15)
@@ -115,13 +117,13 @@ export function ScoreReveal({ title, results: given, instant, onDone, onTimeline
           ))}
         </div>
         {results.map((r) => (
-          <img key={r.id} className="slot" src="/stage/slot.png" alt="" style={{ width: slotLayout(results.length).width }} />
+          <img key={r.id} className="slot" src="/stage/slot.webp" alt="" style={{ width: slotLayout(results.length).width }} />
         ))}
         {results.map((r) => (
           <div key={r.id} className="card">
             <div className="face back" />
             <div className="face front">
-              <b className="number" style={{ fontSize: r.value === 100 ? 226 : 286 }}>{r.value}</b>
+              <b className="number" style={{ fontSize: r.value === 100 ? 252 : 352 }}>{r.value}</b>
             </div>
           </div>
         ))}
@@ -134,8 +136,9 @@ export function ScoreReveal({ title, results: given, instant, onDone, onTimeline
         <div className="total">
           <div className="face back" />
           <div className="face front">
-            <b style={{ fontSize: total >= 1000 ? 176 : 220 }}>{total}</b>
+            <b style={{ fontSize: total >= 1000 ? 212 : 268 }}>{total}</b>
           </div>
+          <div className="face front cover" />
         </div>
       </div>
     </Stage>
@@ -144,6 +147,6 @@ export function ScoreReveal({ title, results: given, instant, onDone, onTimeline
 
 export const Plate = ({ name }: { name: string }) => (
   <div className="plate">
-    <span style={{ fontSize: fitSize(name, 300, 52) }}>{name}</span>
+    <span style={{ fontSize: fitSize(name, 312, 58) }}>{name}</span>
   </div>
 );

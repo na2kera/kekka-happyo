@@ -9,6 +9,9 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function launch() {
   const dir = mkdtempSync(join(tmpdir(), 'kekka-chrome-'));
   const child = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--hide-scrollbars', '--autoplay-policy=no-user-gesture-required', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  // 途中で落ちても Chrome を残さない
+  process.on('exit', () => child.kill('SIGKILL'));
+  for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => process.exit(1));
   const url = await new Promise((ok) => {
     let log = '';
     child.stderr.on('data', (d) => {
@@ -48,7 +51,7 @@ export async function launch() {
           return r.result.value;
         },
         async until(code, ms = 15000) {
-          for (const end = Date.now() + ms; Date.now() < end; await sleep(60)) if (await page.eval(code).catch(() => false)) return;
+          for (const end = Date.now() + ms; Date.now() < end; await sleep(60)) if (await page.eval(`!!(${code})`).catch(() => false)) return;
           throw new Error(`timeout: ${code}`);
         },
         async shot(file, quality) {

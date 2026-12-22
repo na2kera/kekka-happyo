@@ -12,7 +12,7 @@ import { slotLayout, Stage } from '../reveal/Stage.tsx';
 import { ConfigForm } from './ConfigForm.tsx';
 
 // 発表が始まってから読み込むと間に合わないので、先に読んでおく
-for (const n of ['card-front', 'card-back', 'slot', 'banner', 'total-front', 'total-back', 'pillar', 'frame', 'frame-blue']) new Image().src = `/stage/${n}.png`;
+for (const n of ['card-front', 'card-back', 'slot', 'banner', 'total-front', 'total-back', 'pillar', 'frame', 'frame-blue']) new Image().src = `/stage/${n}.webp`;
 
 export default function Host({ code }: { code: string }) {
   const [token] = useState(() => read(`host.${code}`) ?? '0'.repeat(48));
@@ -112,7 +112,7 @@ function Lobby({ view, onReveal, onKick, onEdit }: Omit<ShowProps, 'onNext'>) {
           </div>
           {players.map((p, i) => (
             <div key={p.id} className={p.submitted ? 'seat' : 'seat waiting'} style={{ left: L.x(i), top: L.plateY - L.width * 0.33, width: L.width }}>
-              <img src="/stage/slot.png" alt="" width="100%" />
+              <img src="/stage/slot.webp" alt="" width="100%" />
               <div style={{ position: 'absolute', left: '50%', top: `calc(50% + ${L.width * 0.33}px)`, transform: `translate(-50%, -50%) scale(${L.width / 340})` }}>
                 <Plate name={p.name} />
               </div>

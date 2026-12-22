@@ -20,7 +20,7 @@ export function Stage({ kind, title, heat, children }: { kind: 'fire' | 'night';
         <div className="window">
           <Fire kind={kind} heat={heat} />
         </div>
-        <img className="frame" src={kind === 'fire' ? '/stage/frame.png' : '/stage/frame-blue.png'} alt="" />
+        <img className="frame" src={kind === 'fire' ? '/stage/frame.webp' : '/stage/frame-blue.webp'} alt="" />
         <div className="topic">
           <b>結果発表</b>
           <span style={{ fontSize: fitSize(title, 1000, 50) }}>{title}</span>

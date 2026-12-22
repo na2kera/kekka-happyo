@@ -12,7 +12,7 @@ const rnd = (n: number) => {
 
 function draw(g: CanvasRenderingContext2D, e: Emitter, seed: number, t: number) {
   if (e.burn > 0.01) {
-    const rays = 30;
+    const rays = 46;
     for (let i = 0; i < rays; i++) {
       const id = seed * 100 + i;
       const speed = 2.2 + rnd(id) * 2.6;
@@ -20,14 +20,14 @@ function draw(g: CanvasRenderingContext2D, e: Emitter, seed: number, t: number) 
       const step = Math.floor(cycle);
       const life = cycle - step;
       const angle = ((i + rnd(id + step * 3.7)) / rays - 0.5) * 2.1;
-      const reach = e.width * (0.42 + 0.42 * rnd(id + step * 1.9)) * e.burn;
+      const reach = e.width * (0.46 + 0.36 * rnd(id + step * 1.9)) * e.burn;
       const from = reach * (0.12 + 0.5 * life);
       const to = reach * Math.min(1, 0.45 + 0.75 * life);
       const [sx, sy] = [Math.sin(angle), -Math.cos(angle)];
       const root = sx * e.width * 0.22;
       g.globalAlpha = (1 - life * life) * 0.95 * Math.min(1, e.burn);
       g.strokeStyle = e.colors[(i + step) % e.colors.length]!;
-      g.lineWidth = 1.5 + rnd(id + step) * 2.8;
+      g.lineWidth = 2 + rnd(id + step) * 3.6;
       g.beginPath();
       g.moveTo(e.x + root + sx * from, e.top + sy * from);
       g.lineTo(e.x + root + sx * to, e.top + sy * to);
@@ -36,13 +36,14 @@ function draw(g: CanvasRenderingContext2D, e: Emitter, seed: number, t: number) 
   }
   if (e.flash > 0.01) {
     const lines = 46;
-    for (const [y, dir, max] of [[e.top + 26, -1, 150], [e.bottom - 12, 1, 74]] as const) {
+    for (const [y, dir, max] of [[e.top + 60, -1, 215], [e.bottom - 46, 1, 104]] as const) {
       for (let i = 0; i < lines; i++) {
         const id = seed * 300 + i;
         const len = max * (0.45 + 0.55 * rnd(id + Math.floor(t * 14 + rnd(id)) * 0.37)) * e.flash;
         const x = e.x + (i / (lines - 1) - 0.5) * e.width * 1.04;
         const fade = g.createLinearGradient(0, y, 0, y + dir * len);
-        fade.addColorStop(0, e.flashColor);
+        fade.addColorStop(0, `${e.flashColor}00`);
+        fade.addColorStop(0.3, e.flashColor);
         fade.addColorStop(1, `${e.flashColor}00`);
         g.globalAlpha = 0.55 * e.flash;
         g.strokeStyle = fade;

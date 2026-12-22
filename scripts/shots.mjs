@@ -8,7 +8,7 @@ await page.until('window.tl && document.fonts.status==="loaded" && [...document.
 await page.eval('document.fonts.ready');
 if (times.length === 0) console.log('duration', await page.eval('tl.duration()'));
 for (const t of times) {
-  await page.eval(`tl.pause(${t})`);
+  await page.eval(`tl.pause(${t});0`);
   await sleep(120);
   await page.shot(`${out}/${kind}-${size}-${t.padStart(5, '0')}.jpg`, 88);
 }
