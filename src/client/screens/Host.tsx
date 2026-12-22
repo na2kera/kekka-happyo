@@ -152,7 +152,7 @@ function Qr({ text }: { text: string }) {
 }
 
 function Lobby({ view, ready, onLock, onReveal, onKick, onEdit }: Omit<ShowProps, 'onNext'>) {
-  const [heat] = useState({ value: 0.2 });
+  const [light] = useState({ value: 0.2 });
   const { players, config, code } = view;
   const L = slotLayout(Math.max(players.length, 1));
   const entered = players.filter((p) => p.submitted).length;
@@ -163,7 +163,7 @@ function Lobby({ view, ready, onLock, onReveal, onKick, onEdit }: Omit<ShowProps
 
   return (
     <>
-      <Stage kind={config.mode === 'score' ? 'fire' : 'night'} title={config.title} heat={heat}>
+      <Stage kind={config.mode === 'score' ? 'fire' : 'night'} title={config.title} light={light}>
         <div className="layer">
           <div className="lobby">
             <Qr text={`${location.origin}/r/${code}`} />

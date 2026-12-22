@@ -1,13 +1,15 @@
 // 1920×1080 の舞台。画面に合わせて全体を拡大・縮小する。
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { Fire, type Heat } from './Fire.tsx';
+import { Fire } from './Fire.tsx';
+import type { Light } from './gl.ts';
+import { Led } from './Led.tsx';
 import { fitSize } from '../lib/text.ts';
 import './stage.css';
 
 const scaleNow = () => Math.min(innerWidth / 1920, innerHeight / 1080);
 
-export function Stage({ kind, title, heat, children }: { kind: 'fire' | 'night'; title: string; heat: Heat; children: ReactNode }) {
+export function Stage({ kind, title, light, children }: { kind: 'fire' | 'night'; title: string; light: Light; children: ReactNode }) {
   const [scale, setScale] = useState(scaleNow);
   useEffect(() => {
     const on = () => setScale(scaleNow());
@@ -18,9 +20,10 @@ export function Stage({ kind, title, heat, children }: { kind: 'fire' | 'night';
     <div className="viewport">
       <div className={`stage ${kind}`} style={{ transform: `translate(-50%, -50%) scale(${scale})` }}>
         <div className="window">
-          <Fire kind={kind} heat={heat} />
+          <Fire kind={kind} light={light} />
         </div>
         <img className="frame" src={kind === 'fire' ? '/stage/frame.webp' : '/stage/frame-blue.webp'} alt="" />
+        <Led kind={kind} light={light} />
         <div className="topic">
           <b>結果発表</b>
           <span style={{ fontSize: fitSize(title, 1000, 50) }}>{title}</span>

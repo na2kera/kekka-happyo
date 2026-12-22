@@ -100,6 +100,8 @@ const brass = (delay: number, notes: number[], length: number) => {
 
 const SOUNDS = {
   title: () => (tone(0, 'sine', 90, 38, 0.9, 0.01, 1.4), hiss(0, 'highpass', 5000, 2500, 0.25, 0.01, 1.6), brass(0.02, [110, 164.8, 220], 1.8)),
+  /** 題字が1文字回る */
+  turn: () => (hiss(0, 'bandpass', 1800, 4200, 0.16, 0.05, 0.14), tone(0.05, 'triangle', 1250, 900, 0.05, 0.004, 0.12)),
   shatter: () => (hiss(0, 'bandpass', 900, 7000, 0.5, 0.05, 0.5), tone(0, 'triangle', 1400, 300, 0.15, 0.01, 0.4)),
   slot: () => tone(0, 'triangle', 520, 340, 0.22, 0.004, 0.09),
   whoosh: () => hiss(0, 'bandpass', 400, 2600, 0.4, 0.12, 0.18),

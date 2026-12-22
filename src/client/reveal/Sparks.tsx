@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 
-export type Emitter = { x: number; top: number; bottom: number; width: number; colors: readonly string[]; flashColor: string; burn: number; flash: number };
+export type Emitter = { x: number; top: number; bottom: number; width: number; colors: readonly string[]; flashColor: string; beamColor: string; burn: number; flash: number };
 
 /** 番号ごとに決まった 0〜1 の値 */
 const rnd = (n: number) => {
@@ -47,23 +47,27 @@ function draw(g: CanvasRenderingContext2D, e: Emitter, seed: number, t: number) 
     }
   }
   if (e.flash > 0.01) {
-    const lines = 80;
-    for (const [y, dir, max] of [[e.top + 60, -1, 215], [e.bottom - 46, 1, 104]] as const) {
+    // 窓の上端と下端まで届く、縦の細い光の束。根元は白く、先は選択肢の色
+    const lines = 46;
+    const wide = e.width * 1.02;
+    for (const [y, end] of [[e.top + e.width * 0.55, 100], [e.bottom - e.width * 0.36, 938]] as const) {
+      const fade = g.createLinearGradient(0, y, 0, end);
+      fade.addColorStop(0, `${e.flashColor}00`);
+      fade.addColorStop(0.2, '#ffffffb0');
+      fade.addColorStop(0.42, e.flashColor);
+      fade.addColorStop(0.7, e.beamColor);
+      fade.addColorStop(1, `${e.beamColor}55`);
+      g.fillStyle = fade;
+      g.globalAlpha = Math.min(1, 0.14 * e.flash);
+      // 左右の端がくっきり切れないよう、幅を変えて重ねる
+      for (const w of [wide, wide * 0.9, wide * 0.74]) g.fillRect(e.x - w / 2, Math.min(y, end), w, Math.abs(end - y));
       for (let i = 0; i < lines; i++) {
         const id = seed * 300 + i;
-        const len = max * (0.45 + 0.55 * rnd(id + Math.floor(t * 14 + rnd(id)) * 0.37)) * e.flash;
-        const x = e.x + (i / (lines - 1) - 0.5) * e.width * 1.04;
-        const fade = g.createLinearGradient(0, y, 0, y + dir * len);
-        fade.addColorStop(0, `${e.flashColor}00`);
-        fade.addColorStop(0.3, e.flashColor);
-        fade.addColorStop(1, `${e.flashColor}00`);
-        g.globalAlpha = Math.min(1, 0.5 * e.flash);
-        g.strokeStyle = fade;
-        g.lineWidth = e.width / lines + 1.6;
-        g.beginPath();
-        g.moveTo(x, y);
-        g.lineTo(x, y + dir * len);
-        g.stroke();
+        const beat = t * (9 + 7 * rnd(id)) + rnd(id + 0.3);
+        const len = (end - y) * Math.min(1, (0.45 + 0.75 * rnd(id + Math.floor(beat) * 0.37)) * e.flash);
+        const w = 1.2 + 3.4 * rnd(id + 0.7);
+        g.globalAlpha = Math.min(1, (0.18 + 0.62 * rnd(id + Math.floor(beat) * 1.7)) * e.flash);
+        g.fillRect(e.x + (rnd(id + 0.9) - 0.5) * wide - w / 2, Math.min(y, y + len), w, Math.abs(len));
       }
     }
   }

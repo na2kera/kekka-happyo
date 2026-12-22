@@ -34,13 +34,13 @@ export function squeeze(text: string, length: number, max: number): { fontSize: 
 
 /**
  * 選択肢の色（docs/reveal-spec.md）。文字は面とほぼ同じ色で塗り、縁取りだけを目立たせる。
- * face = 面、fill = 文字、edge = 文字の縁、flash = 光った瞬間の色、sparks = 火花の色
+ * face = 面、fill = 文字、edge = 文字の縁、flash = 光った瞬間の面の色、beam = 上下に伸びる光の色、sparks = 火花の色
  */
 export const CHOICE_COLORS = [
-  { face: '#d91a36', fill: '#ee2673', edge: '#ffd3e2', flash: '#ff9fb2', sparks: ['#ff3048', '#ff6a80', '#ffd0d8', '#e01040'] },
-  { face: '#dba600', fill: '#eab800', edge: '#704a00', flash: '#fbf27a', sparks: ['#ffe92e', '#5be02a', '#ff9a1a', '#ff4a20'] },
-  { face: '#24279a', fill: '#191c80', edge: '#cdd0ff', flash: '#9db0ff', sparks: ['#28c8ff', '#3a6cff', '#a58cff', '#7fe6ff'] },
-  { face: '#0c8a45', fill: '#0a7439', edge: '#c8ffd9', flash: '#9dffb8', sparks: ['#2be577', '#b6ff4a', '#d4ffe4', '#12b85a'] },
-  { face: '#7a22b8', fill: '#651a9c', edge: '#efd2ff', flash: '#dda3ff', sparks: ['#c05cff', '#ff5ce0', '#f0d4ff', '#8a3cff'] },
-  { face: '#dd5a00', fill: '#f06a08', edge: '#ffe2c4', flash: '#ffc48a', sparks: ['#ff8a2a', '#ffcf3a', '#ff4a1a', '#ffe6c8'] },
+  { face: '#d91a36', fill: '#ee2673', edge: '#ffd3e2', flash: '#ff8fa6', beam: '#ff1f4a', sparks: ['#ff3048', '#ff6a80', '#ffd0d8', '#e01040'] },
+  { face: '#dba600', fill: '#eab800', edge: '#704a00', flash: '#fff23a', beam: '#ffd21a', sparks: ['#ffe92e', '#5be02a', '#ff9a1a', '#ff4a20'] },
+  { face: '#24279a', fill: '#191c80', edge: '#cdd0ff', flash: '#8fa6ff', beam: '#2f6cff', sparks: ['#28c8ff', '#3a6cff', '#a58cff', '#7fe6ff'] },
+  { face: '#0c8a45', fill: '#0a7439', edge: '#c8ffd9', flash: '#86ffa8', beam: '#12d060', sparks: ['#2be577', '#b6ff4a', '#d4ffe4', '#12b85a'] },
+  { face: '#7a22b8', fill: '#651a9c', edge: '#efd2ff', flash: '#d694ff', beam: '#a52cff', sparks: ['#c05cff', '#ff5ce0', '#f0d4ff', '#8a3cff'] },
+  { face: '#dd5a00', fill: '#f06a08', edge: '#ffe2c4', flash: '#ffb870', beam: '#ff6a10', sparks: ['#ff8a2a', '#ffcf3a', '#ff4a1a', '#ffe6c8'] },
 ] as const;
