@@ -20,7 +20,8 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,900;1,62..125,900&family=Noto+Sans+JP:wght@700;900&display=swap" />
+    <!-- 文字の配信元が遅くても画面を先に出す。media="print" の間は、読み込みを待たない -->
+    <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,900;1,62..125,900&family=Noto+Sans+JP:wght@700;900&display=swap" />
   </head>
   <body>
     <div id="root"></div>
