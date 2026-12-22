@@ -62,9 +62,10 @@ export function next(s: RoomState, round: number, config: Config = s.config): Ou
 
 export const kick = (s: RoomState, id: string): RoomState => ({ ...s, players: s.players.filter((p) => p.id !== id) });
 
-export function hostView(s: RoomState, connected: ReadonlySet<string>): HostView {
+export function hostView(s: RoomState, connected: ReadonlySet<string>, canManage: boolean): HostView {
   return {
     role: 'host',
+    canManage,
     code: s.code,
     phase: s.results === null ? 'input' : 'reveal',
     round: s.round,
@@ -107,6 +108,7 @@ export function parseMessage(raw: string): ClientMessage | null {
   const okRound = Number.isInteger(round);
   switch (type) {
     case 'host':
+    case 'watch':
     case 'rejoin':
       return okToken ? { type, token } : null;
     case 'join':

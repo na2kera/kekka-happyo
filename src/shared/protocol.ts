@@ -22,6 +22,8 @@ export type Result = { id: string; name: string; value: number };
 
 export type HostView = {
   role: 'host';
+  /** 進行役（ルームを作った端末）か。参加者が開いた発表画面では false で、見ることと発表を始めることだけができる。 */
+  canManage: boolean;
   code: string;
   phase: Phase;
   round: number;
@@ -50,6 +52,8 @@ export type View = HostView | PlayerView;
 
 export type ClientMessage =
   | { type: 'host'; token: string }
+  /** 参加者が発表画面を開く。token は参加者のもの。 */
+  | { type: 'watch'; token: string }
   | { type: 'join'; token: string; name: string }
   /** 前に入ったルームへ戻る（名前は送らない）。 */
   | { type: 'rejoin'; token: string }

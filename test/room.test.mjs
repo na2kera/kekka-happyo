@@ -1,53 +1,7 @@
-// サーバーを立て、本物の WebSocket で通しに確かめる。
-// vite の開発サーバーは、同時につなぐと中継でメッセージを落とすことがあるので、wrangler dev を直接使う。
-// -c を付けないと、ソースではなく前回のビルド（dist）が動いてしまう。
-import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
+import { serve, tok, until } from './server.mjs';
 
-const PORT = 19521;
-const BASE = `http://127.0.0.1:${PORT}`;
-const tok = (c) => c.repeat(48);
-const dir = mkdtempSync(join(tmpdir(), 'kekka-test-'));
-let server;
-let gone;
-
-beforeAll(async () => {
-  server = spawn(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'dev', '-c', 'wrangler.jsonc', '--ip', '127.0.0.1', '--port', String(PORT), '--inspector-port', String(PORT + 10), '--assets', 'public', '--persist-to', dir, '--show-interactive-dev-session=false'], { stdio: 'ignore', env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } });
-  gone = new Promise((ok) => server.on('exit', ok));
-  for (let i = 0; i < 150; i++) {
-    if (await fetch(`${BASE}/api/rooms/0000`).then((r) => r.ok, () => false)) return;
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  throw new Error('server did not start');
-});
-afterAll(async () => {
-  server.kill();
-  await gone;
-  rmSync(dir, { recursive: true, force: true });
-});
-
-async function create(config = { mode: 'score', title: 'お題' }) {
-  const r = await fetch(`${BASE}/api/rooms`, { method: 'POST', body: JSON.stringify(config) });
-  expect(r.status).toBe(201);
-  return r.json();
-}
-function connect(code, first) {
-  const ws = new WebSocket(`ws://127.0.0.1:${PORT}/api/rooms/${code}/ws`);
-  const c = { ws, view: null, views: [], errors: [], closed: null, send: (m) => ws.send(JSON.stringify(m)) };
-  ws.onopen = () => first && c.send(first);
-  ws.onmessage = (e) => {
-    if (e.data === 'pong') return;
-    const m = JSON.parse(e.data);
-    if (m.type === 'state') c.views.push((c.view = m.view));
-    else c.errors.push(m.code);
-  };
-  ws.onclose = (e) => (c.closed = e.code);
-  return c;
-}
-const until = (f) => expect.poll(f, { timeout: 5000, interval: 20 }).toBeTruthy();
+const { BASE, create, connect } = serve(19521);
 
 it('作る → 入る → 入力 → 発表 → 次の回。値は発表まで漏れない', async () => {
   const { code, hostToken } = await create();
@@ -134,18 +88,39 @@ it('名前を入れない接続が増えても、司会は入れる', async () =
   idle.forEach((c) => c.ws.close());
 });
 
-it('接続が閉じた知らせがなくても、生きている印が途切れたら切断とみなす', async () => {
+it('ルームに入っている人は発表画面を開いて発表を始められる。それ以外の操作はできず、入っていない人は開けない', async () => {
   const { code, hostToken } = await create();
   const host = connect(code, { type: 'host', token: hostToken });
   const a = connect(code, { type: 'join', token: tok('a'), name: 'あ' });
   const b = connect(code, { type: 'join', token: tok('b'), name: 'い' });
   await until(() => host.view?.players.length === 2 && a.view && b.view);
-  const ping = setInterval(() => a.ws.send('ping'), 5000);
-  await new Promise((r) => setTimeout(r, 21_000));
-  // メイン画面と同じように、繰り返し確かめる
-  const check = setInterval(() => host.send({ type: 'check' }), 500);
-  await until(() => host.view.players.find((p) => p.name === 'い').connected === false);
-  clearInterval(check);
-  expect(host.view.players.find((p) => p.name === 'あ').connected).toBe(true);
-  clearInterval(ping);
-}, 40_000);
+  const outsider = connect(code, { type: 'watch', token: tok('z') });
+  await until(() => outsider.errors.includes('unknownPlayer'));
+  a.send({ type: 'submit', round: 1, value: 10 });
+  b.send({ type: 'submit', round: 1, value: 20 });
+  await until(() => host.view.canReveal);
+  a.send({ type: 'reveal', round: 1 }); // 入力画面からは始められない
+  await until(() => a.errors.includes('notAllowed'));
+
+  const va = connect(code, { type: 'watch', token: tok('a') });
+  const vb = connect(code, { type: 'watch', token: tok('b') });
+  await until(() => va.view && vb.view);
+  expect(va.view).toMatchObject({ role: 'host', canManage: false, results: null });
+  expect(host.view.canManage).toBe(true);
+  expect(JSON.stringify(va.views)).not.toContain('value');
+  const seen = host.views.length;
+  a.ws.close(); // 入力画面を閉じても、発表画面を開いていれば切断とみなさない
+  await until(() => host.views.length > seen);
+  for (const m of [{ type: 'next', round: 1 }, { type: 'lock', locked: true }, { type: 'kick', id: host.view.players[1].id }, { type: 'host', token: hostToken }]) va.send(m);
+  await until(() => va.errors.length === 4);
+  expect(va.errors.every((e) => e === 'notAllowed')).toBe(true);
+  expect(host.view.players.map((p) => p.connected)).toEqual([true, true]);
+
+  // 2人が同時に押しても、全員の画面で1度だけ始まり、エラーは出ない
+  va.send({ type: 'reveal', round: 1 });
+  vb.send({ type: 'reveal', round: 1 });
+  await until(() => [host, va, vb].every((c) => c.view.results?.length === 2));
+  expect(vb.errors).toEqual([]);
+  host.send({ type: 'kick', id: host.view.players[1].id });
+  await until(() => vb.closed === 4002);
+});

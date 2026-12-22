@@ -64,7 +64,7 @@ describe('入力と発表', () => {
 describe('外へ見せる内容', () => {
   it('発表するまで、メイン画面にも他の参加者にも値と印を送らない', () => {
     const s = must(setValue(withPlayers(2), 'p0', 1, 77));
-    const host = JSON.stringify(hostView(s, new Set(['p0'])));
+    const host = JSON.stringify(hostView(s, new Set(['p0']), true));
     expect(host).not.toContain('77');
     expect(host).not.toContain('"t0"');
     expect(JSON.stringify(playerView(s, 'p1'))).not.toContain('77');

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { encode } from 'uqr';
-import { LIMITS, type HostView } from '../../shared/protocol.ts';
+import { LIMITS, type ClientMessage, type HostView } from '../../shared/protocol.ts';
 import { go } from '../lib/router.ts';
-import { forget, read } from '../lib/storage.ts';
+import { forget, playerToken, read } from '../lib/storage.ts';
 import { ENDED_TEXT, ERROR_TEXT } from '../lib/text.ts';
 import { useRoom } from '../lib/useRoom.ts';
 import { ChoiceReveal } from '../reveal/ChoiceReveal.tsx';
@@ -14,9 +14,28 @@ import { ConfigForm } from './ConfigForm.tsx';
 // 発表が始まってから読み込むと間に合わないので、先に読んでおく
 for (const n of ['card-front', 'card-back', 'slot', 'banner', 'total-front', 'total-back', 'pillar', 'frame', 'frame-blue']) new Image().src = `/stage/${n}.webp`;
 
+/** 作った端末なら進行役として、ルームに入っている人なら見る人として開く。どちらでもなければ null。 */
+function helloFor(code: string): ClientMessage | null {
+  const token = read(`host.${code}`);
+  if (token !== null) return { type: 'host', token };
+  return read(`joined.${code}`) !== null ? { type: 'watch', token: playerToken() } : null;
+}
+
 export default function Host({ code }: { code: string }) {
-  const [token] = useState(() => read(`host.${code}`) ?? '0'.repeat(48));
-  const { view, ready, ended, error, send } = useRoom<HostView>(code, () => ({ type: 'host', token }));
+  const [hello] = useState(() => helloFor(code));
+  const { view, ready, ended, error, send } = useRoom<HostView>(code, () => hello!, hello !== null);
+  // まだルームに入っていない人は、名前を入れる画面へ
+  const outside = hello === null || (error?.code === 'unknownPlayer' && view === null);
+  useEffect(() => {
+    if (!outside) return;
+    forget(`joined.${code}`);
+    go(`/r/${code}`, true);
+  }, [outside, code]);
+  // リンクから直接開いたときは、画面のどこかに触れると音が出るようになる
+  useEffect(() => {
+    window.addEventListener('click', unlockSound);
+    return () => window.removeEventListener('click', unlockSound);
+  }, []);
   /** 設定の画面。change = いまの回をやり直す、new = 次のお題 */
   const [editing, setEditing] = useState<'change' | 'new' | null>(null);
   const round = view?.round;
@@ -25,9 +44,12 @@ export default function Host({ code }: { code: string }) {
   /** 設定を送って、返事を待っている（その間に書き換えても届かないので、触れないようにする）。 */
   const [sending, setSending] = useState(false);
   useEffect(() => setSending(false), [round, error, ready]);
-  // 期限が切れたルームは、最初の画面の「戻る」から外す
+  // 期限が切れたルームの印は消す（最初の画面の「戻る」からも外れる）
   useEffect(() => {
-    if ((ended === 'noRoom' || ended === 'badHost') && read('lastHost') === code) forget('lastHost');
+    if (ended === 'kicked' || ended === 'noRoom') forget(`joined.${code}`);
+    if (ended !== 'noRoom' && ended !== 'badHost') return;
+    forget(`host.${code}`);
+    if (read('lastHost') === code) forget('lastHost');
   }, [ended, code]);
 
   useEffect(() => {
@@ -93,8 +115,14 @@ function Show({ view, ready, onLock, onReveal, onKick, onNext, onEdit }: ShowPro
       {finished && (
         <div className="controls">
           <button className="secondary" onClick={() => { unlockSound(); setInstant(false); setFinished(false); setTake(take + 1); }}>もう一度見る</button>
-          <button className="primary" onClick={() => onEdit('new')}>次のお題へ</button>
-          <button className="secondary" disabled={!ready} onClick={onNext}>同じお題でもう1回</button>
+          {view.canManage ? (
+            <>
+              <button className="primary" onClick={() => onEdit('new')}>次のお題へ</button>
+              <button className="secondary" disabled={!ready} onClick={onNext}>同じお題でもう1回</button>
+            </>
+          ) : (
+            <button className="secondary" onClick={() => go(`/r/${view.code}`)}>入力画面へ</button>
+          )}
         </div>
       )}
     </>
@@ -139,18 +167,20 @@ function Lobby({ view, ready, onLock, onReveal, onKick, onEdit }: Omit<ShowProps
                 <Plate name={p.name} />
               </div>
               {!p.connected && !p.submitted && <span className="away">切断中</span>}
-              <button className={sure === p.id ? 'kick sure' : 'kick'} disabled={!ready} onClick={() => (sure === p.id ? onKick(p.id) : setSure(p.id))} onBlur={() => setSure(null)} aria-label={`${p.name}を外す`}>
-                {sure === p.id ? '外す？' : '×'}
-              </button>
+              {view.canManage && (
+                <button className={sure === p.id ? 'kick sure' : 'kick'} disabled={!ready} onClick={() => (sure === p.id ? onKick(p.id) : setSure(p.id))} onBlur={() => setSure(null)} aria-label={`${p.name}を外す`}>
+                  {sure === p.id ? '外す？' : '×'}
+                </button>
+              )}
             </div>
           ))}
         </div>
       </Stage>
       <div className="controls">
-        <button className="secondary" onClick={() => onEdit('change')}>設定を変える</button>
+        {view.canManage ? <button className="secondary" onClick={() => onEdit('change')}>設定を変える</button> : <button className="secondary" onClick={() => go(`/r/${code}`)}>入力画面へ</button>}
         <span aria-live="polite">{players.length < LIMITS.minPlayers ? `${LIMITS.minPlayers}人から始められます` : `入力済み ${entered} / ${players.length}${waiting.length > 0 && waiting.length <= 3 ? `（あと ${waiting.join('、')}）` : ''}`}</span>
         <button className="primary" disabled={!ready || !view.canReveal} onClick={onReveal}>発表</button>
-        <button className="secondary" disabled={!ready} aria-pressed={view.locked} onClick={onLock}>{view.locked ? '参加を受け付ける' : '参加を締め切る'}</button>
+        {view.canManage && <button className="secondary" disabled={!ready} aria-pressed={view.locked} onClick={onLock}>{view.locked ? '参加を受け付ける' : '参加を締め切る'}</button>}
         {document.fullscreenEnabled && (
           <button className="secondary" onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})}>全画面</button>
         )}

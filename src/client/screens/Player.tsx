@@ -4,6 +4,7 @@ import { go } from '../lib/router.ts';
 import { forget, playerToken, read, write } from '../lib/storage.ts';
 import { CHOICE_COLORS, ENDED_TEXT, ERROR_TEXT } from '../lib/text.ts';
 import { useRoom } from '../lib/useRoom.ts';
+import { unlockSound } from '../reveal/sound.ts';
 
 export function Player({ code }: { code: string }) {
   const [token] = useState(playerToken);
@@ -77,6 +78,7 @@ export function Player({ code }: { code: string }) {
       ) : (
         <Entry key={view.round} view={view} online={ready} onSubmit={(value) => send({ type: 'submit', round: view.round, value })} onEdit={() => send({ type: 'withdraw', round: view.round })} />
       )}
+      {(view.phase === 'reveal' || view.me.value !== null) && <button className="secondary" onClick={() => (unlockSound(), go(`/host/${code}`))}>発表画面を開く</button>}
       {error && <p className="error" role="alert">{ERROR_TEXT[error.code]}</p>}
     </main>
   );
