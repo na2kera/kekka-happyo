@@ -1,8 +1,8 @@
 // ブラウザに覚えておく値。localStorage が使えないときは、そのタブの間だけ覚える。
-// URL に ?p=1 などを付けると保存先が分かれる（1つのブラウザで何人ぶんも開いて試すため）。
+// 開発中だけ、URL に ?p=1 などを付けると保存先が分かれる（1つのブラウザで何人ぶんも開いて試すため）。
 
 const memory = new Map<string, string>();
-const suffix = /[?&]p=(\w{1,8})/.exec(location.search)?.[1] ?? '';
+const suffix = !import.meta.env.DEV ? '' : /[?&]p=(\w{1,8})/.exec(location.search)?.[1] ?? '';
 const key = (name: string) => `kekka.${name}${suffix && `.${suffix}`}`;
 
 export function read(name: string): string | null {

@@ -1,13 +1,24 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import type { Config, CreateRoomResponse } from '../../shared/protocol.ts';
 import { go } from '../lib/router.ts';
-import { write } from '../lib/storage.ts';
+import { read, write } from '../lib/storage.ts';
 import { ConfigForm } from './ConfigForm.tsx';
 
 export function Home({ create }: { create: boolean }) {
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  // メイン画面を閉じてしまっても、作った端末なら戻れるようにする
+  const [last, setLast] = useState<string | null>(null);
+  useEffect(() => {
+    const code = read('lastHost');
+    if (code === null) return;
+    fetch(`/api/rooms/${code}`)
+      .then((r) => r.json())
+      .then((r: { exists?: boolean }) => r.exists && setLast(code))
+      .catch(() => {});
+  }, []);
 
   const make = async (config: Config) => {
     setBusy(true);
@@ -17,6 +28,7 @@ export function Home({ create }: { create: boolean }) {
       if (!res.ok) throw new Error(String(res.status));
       const room = (await res.json()) as CreateRoomResponse;
       write(`host.${room.code}`, room.hostToken);
+      write('lastHost', room.code);
       go(`/host/${room.code}`);
     } catch {
       setError('ルームを作れませんでした。通信を確かめて、もう一度お試しください');
@@ -53,6 +65,7 @@ export function Home({ create }: { create: boolean }) {
             <button className="primary" disabled={busy || code.length !== 4}>参加する</button>
           </form>
           <button className="secondary" onClick={() => go('/new')}>メイン画面を作る</button>
+          {last && <button className="plain" onClick={() => go(`/host/${last}`)}>前のメイン画面に戻る（{last}）</button>}
         </>
       )}
       {error && <p className="error" role="alert">{error}</p>}

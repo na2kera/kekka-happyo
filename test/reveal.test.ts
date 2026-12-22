@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('../src/client/reveal/Stage.tsx', () => ({ Stage: null }));
+vi.mock('../src/client/reveal/sound.ts', () => ({ play: null }));
 const { spinFaces, winners } = await import('../src/client/reveal/ChoiceReveal.tsx');
 
 describe('柱の回転で見える面', () => {

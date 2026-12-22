@@ -35,6 +35,7 @@ export function Stage({ kind, title, heat, children }: { kind: 'fire' | 'night';
 export function slotLayout(n: number) {
   const width = Math.min(164, 1500 / n - 8);
   const cardHeight = (width * 860) / 1200;
-  const plateY = 882;
-  return { width, plateY, cardY: plateY - 27 - cardHeight / 2, x: (i: number) => 960 + (i - (n - 1) / 2) * (width + 8) };
+  const plateY = 880;
+  const plateHeight = (width * 104) / 365;
+  return { width, plateY, slotY: plateY - width * 0.26, cardY: plateY - plateHeight / 2 - 4 - cardHeight / 2, x: (i: number) => 960 + (i - (n - 1) / 2) * (width + 8) };
 }

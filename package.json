@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "vite",
     "build": "pnpm typecheck && vite build",
+    "preview": "pnpm build && wrangler dev -c dist/kekka_happyo/wrangler.json --port 19540 --inspector-port 19541",
     "typecheck": "wrangler types && tsc -p tsconfig.worker.json && tsc -p tsconfig.client.json",
     "test": "vitest run"
   },

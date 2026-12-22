@@ -15,6 +15,11 @@ const withPlayers = (n: number, config = score) => {
 };
 
 describe('参加', () => {
+  it('締め切り後は断る。前からいる人は戻れる', () => {
+    const s = { ...withPlayers(2), locked: true };
+    expect(join(s, "x", "x", "x")).toEqual({ ok: false, error: "locked" });
+    expect(join(s, "x", "t0", "人0").ok).toBe(true);
+  });
   it('10人まで。11人目は断る', () => expect(join(withPlayers(10), 'x', 'x', 'x')).toEqual({ ok: false, error: 'full' }));
   it('同じ名前は断る（空白の違いは同じとみなす）', () => expect(join(withPlayers(1), 'x', 'x', ' 人0 ')).toEqual({ ok: false, error: 'nameTaken' }));
   it('同じ端末は、満員でも同じ席に戻り、値が残る', () => {

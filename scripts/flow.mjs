@@ -1,8 +1,8 @@
-// 画面を実際に操作する通しの確認： node scripts/flow.mjs 出力先（開発サーバーを 19520 番で動かしておく）
+// 画面を実際に操作する通しの確認： node scripts/flow.mjs 出力先 http://localhost:19540（先に pnpm preview で公開用のビルドを動かしておく）
 import assert from 'node:assert/strict';
 import { launch } from './chrome.mjs';
 const out = process.argv[2];
-const base = process.argv[3] ?? 'http://localhost:19520';
+const base = process.argv[3] ?? 'http://localhost:19540';
 const chrome = await launch();
 const text = (p, t) => p.until(`document.body.innerText.includes(${JSON.stringify(t)})`);
 try {
@@ -63,13 +63,13 @@ try {
   await host.click('発表');
   await text(phones[0], 'メイン画面を見てください');
   await host.until('document.querySelectorAll(".card").length===3');
-  await host.until('[...document.querySelectorAll("button")].some(b=>b.textContent==="次の回へ")', 40000);
+  await host.until('[...document.querySelectorAll("button")].some(b=>b.textContent==="次のお題へ")', 40000);
   assert.deepEqual(await host.eval('[...document.querySelectorAll(".number,.total b")].map(e=>e.textContent)'), ['97', '100', '0', '197']);
   await host.shot(`${out}/flow-score-end.png`);
   await host.go(`${base}/host/${code}`); // 発表のあとに開き直すと、結果がすぐ出る
-  await host.until('[...document.querySelectorAll("button")].some(b=>b.textContent==="次の回へ")', 5000);
+  await host.until('[...document.querySelectorAll("button")].some(b=>b.textContent==="次のお題へ")', 5000);
 
-  await host.click('設定を変える');
+  await host.click('次のお題へ');
   await host.click('選択肢');
   await host.type('.form input', '優勝はどっち？');
   await host.type('[aria-label=選択肢1]', 'チームA');
@@ -85,12 +85,27 @@ try {
   await host.shot(`${out}/flow-lobby2.png`);
   await host.click('発表');
   await host.until('document.querySelectorAll(".pillar").length===3');
-  await host.until('[...document.querySelectorAll("button")].some(b=>b.textContent==="次の回へ")', 40000);
+  await host.until('[...document.querySelectorAll("button")].some(b=>b.textContent==="次のお題へ")', 40000);
   await host.shot(`${out}/flow-choice-end.png`);
-  await host.click('次の回へ');
+  await host.click('同じお題でもう1回');
   await text(host, '入力済み 0 / 3');
+  await phones[1].go('about:blank');
+  await host.until('document.body.innerText.includes("切断中")', 35000);
   await host.eval('document.querySelector(".kick").click()');
+  await host.until('document.querySelector(".kick.sure")');
+  await host.shot(`${out}/flow-kick.png`);
+  await host.eval('document.querySelector(".kick.sure").click()');
   await text(phones[0], 'ルームから外されました');
+  await host.click('参加を締め切る');
+  await text(host, '参加を受け付ける');
+  const late = await chrome.page(`${base}/r/${code}`, 390, 844, 2);
+  await late.until('document.querySelector(".form input")');
+  await late.type('.form input', 'おそい');
+  await late.until('!document.querySelector(".primary").disabled');
+  await late.click('入る');
+  await text(late, '参加は締め切られています');
+  await host.go(base);
+  await text(host, `前のメイン画面に戻る（${code}）`);
   assert.deepEqual(chrome.errors, []);
   console.log('ok', code);
 } finally {

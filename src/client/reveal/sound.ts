@@ -3,20 +3,50 @@
 let ctx: AudioContext | null = null;
 let out: GainNode | null = null;
 let noise: AudioBuffer | null = null;
+let limiter: DynamicsCompressorNode | null = null;
+let unlocked = false;
 
 /** ボタンを押したときに呼ぶ（ブラウザは、操作のあとでないと音を鳴らせない）。 */
 export function unlockSound(): void {
+  unlocked = true;
+  try {
+    setup();
+    resume();
+  } catch {
+    // 音が使えなくても、発表は始める
+  }
+}
+
+const resume = () => void ctx?.resume().catch(() => {});
+
+// 別のアプリから戻ったときに、止まった音を戻す
+document.addEventListener('visibilitychange', () => {
+  if (unlocked && document.visibilityState === 'visible' && ctx?.state !== 'running') resume();
+});
+
+/** 前の再生の音を、短く絞って止める。 */
+export function resetSound(): void {
+  if (ctx === null || limiter === null) return;
+  const old = out;
+  if (old !== null) {
+    old.gain.setTargetAtTime(0, ctx.currentTime, 0.04);
+    setTimeout(() => old.disconnect(), 300);
+  }
+  out = ctx.createGain();
+  out.gain.value = 0.7;
+  out.connect(limiter);
+}
+
+function setup(): void {
   if (ctx === null) {
     ctx = new AudioContext();
-    const limiter = ctx.createDynamicsCompressor();
-    out = ctx.createGain();
-    out.gain.value = 0.7;
-    out.connect(limiter).connect(ctx.destination);
+    limiter = ctx.createDynamicsCompressor();
+    limiter.connect(ctx.destination);
+    resetSound();
     noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
-  void ctx.resume();
 }
 
 function envelope(at: number, peak: number, attack: number, decay: number): GainNode {

@@ -3,7 +3,7 @@ import { launch, sleep } from './chrome.mjs';
 const [out, kind, size, ...times] = process.argv.slice(2);
 const [n, k = 3] = size.split('x');
 const chrome = await launch();
-const page = await chrome.page(`http://localhost:19520/dev/${kind}?n=${n}&k=${k}&t=0`);
+const page = await chrome.page(`http://localhost:${process.env.PORT ?? 19520}/dev/${kind}?n=${n}&k=${k}&t=0`);
 await page.until('window.tl && document.fonts.status==="loaded" && [...document.images].every(i=>i.complete)');
 await page.eval('document.fonts.ready');
 if (times.length === 0) console.log('duration', await page.eval('tl.duration()'));

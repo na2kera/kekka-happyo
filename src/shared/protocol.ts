@@ -29,6 +29,8 @@ export type HostView = {
   /** 値は送らない。入力が済んだかどうかだけを送る。 */
   players: { id: string; name: string; submitted: boolean; connected: boolean }[];
   canReveal: boolean;
+  /** 新しい人の参加を締め切っているか。 */
+  locked: boolean;
   /** 発表中だけ入る。 */
   results: Result[] | null;
 };
@@ -56,9 +58,12 @@ export type ClientMessage =
   | { type: 'reveal'; round: number }
   /** 次の回へ。config を付けると設定も変える。 */
   | { type: 'next'; round: number; config?: Config }
-  | { type: 'kick'; id: string };
+  | { type: 'kick'; id: string }
+  | { type: 'lock'; locked: boolean }
+  /** メイン画面が定期的に送る。参加者がつながっているかを調べ直して返す。 */
+  | { type: 'check' };
 
-export type ErrorCode = 'badMessage' | 'badName' | 'nameTaken' | 'full' | 'unknownPlayer' | 'notAllowed' | 'stale' | 'notReady';
+export type ErrorCode = 'badMessage' | 'badName' | 'nameTaken' | 'full' | 'locked' | 'unknownPlayer' | 'notAllowed' | 'stale' | 'notReady';
 export type ServerMessage = { type: 'state'; view: View } | { type: 'error'; code: ErrorCode };
 
 export const CLOSE = { replaced: 4001, kicked: 4002, noRoom: 4004, badHost: 4005 } as const;

@@ -13,6 +13,8 @@ const endedBy = (code: number): Ended | null => (Object.entries(CLOSE).find(([, 
 export function useRoom<V extends View>(code: string, hello: () => ClientMessage | null) {
   const [view, setView] = useState<V | null>(null);
   const [online, setOnline] = useState(false);
+  /** いまの接続で席に着いている（操作が届く）。 */
+  const [ready, setReady] = useState(false);
   const [ended, setEnded] = useState<Ended | null>(null);
   const [error, setError] = useState<{ code: ErrorCode; n: number } | null>(null);
   const socket = useRef<WebSocket | null>(null);
@@ -25,6 +27,10 @@ export function useRoom<V extends View>(code: string, hello: () => ClientMessage
     let retry = 0;
     let ping = 0;
     let silence = 0;
+    let greeting = 0;
+    /** もうつなぎ直さない（外された、ルームがないなど）。 */
+    let over = false;
+    let dropCurrent: (() => void) | null = null;
 
     const connect = () => {
       const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/rooms/${code}/ws`);
@@ -34,41 +40,77 @@ export function useRoom<V extends View>(code: string, hello: () => ClientMessage
         socket.current = null;
         clearInterval(ping);
         clearTimeout(silence);
+        clearTimeout(greeting);
         setOnline(false);
+        setReady(false);
         ws.close();
         const why = endedBy(closeCode);
-        if (why !== null) return setEnded(why);
+        if (why !== null) {
+          over = true;
+          return setEnded(why);
+        }
         if (!stopped) retry = window.setTimeout(connect, Math.min(8000, 500 * 2 ** attempt++));
       };
+      dropCurrent = () => lost(0);
       const alive = () => {
         clearTimeout(silence);
         silence = window.setTimeout(() => lost(0), SILENCE_MS);
       };
       alive();
       ws.onopen = () => {
-        attempt = 0;
         setOnline(true);
         const first = helloRef.current();
-        if (first !== null) ws.send(JSON.stringify(first));
+        if (first !== null) {
+          ws.send(JSON.stringify(first));
+          // 最初の挨拶に返事がなければ、つなぎ直す
+          greeting = window.setTimeout(() => lost(0), 5000);
+        }
         ping = window.setInterval(() => ws.readyState === WebSocket.OPEN && ws.send('ping'), PING_MS);
       };
       ws.onmessage = (e) => {
         if (socket.current !== ws) return;
         alive();
+        attempt = 0;
         if (e.data === 'pong') return;
+        clearTimeout(greeting);
         const msg = JSON.parse(e.data as string) as ServerMessage;
         if (msg.type === 'state') {
           setView(msg.view as V);
+          setReady(true);
           setError(null);
-        } else setError((old) => ({ code: msg.code, n: (old?.n ?? 0) + 1 }));
+        } else {
+          // 切れている間に外されていた：古い画面を捨てて、名前を入れる所へ戻す
+          if (msg.code === 'unknownPlayer') {
+            setView(null);
+            setReady(false);
+          }
+          setError((old) => ({ code: msg.code, n: (old?.n ?? 0) + 1 }));
+        }
       };
       ws.onclose = (e) => lost(e.code);
     };
     connect();
+    // スマホで別のアプリから戻ったときは、待たずに生きているか確かめる
+    const back = () => {
+      if (document.visibilityState !== 'visible') return;
+      const ws = socket.current;
+      if (ws === null) {
+        clearTimeout(retry);
+        attempt = 0;
+        if (!stopped && !over) connect();
+      } else if (ws.readyState === WebSocket.OPEN) {
+        ws.send('ping');
+        clearTimeout(silence);
+        silence = window.setTimeout(() => dropCurrent?.(), 3000);
+      }
+    };
+    document.addEventListener('visibilitychange', back);
     return () => {
+      document.removeEventListener('visibilitychange', back);
       stopped = true;
       clearTimeout(retry);
       clearTimeout(silence);
+      clearTimeout(greeting);
       clearInterval(ping);
       const ws = socket.current;
       socket.current = null;
@@ -80,5 +122,5 @@ export function useRoom<V extends View>(code: string, hello: () => ClientMessage
     if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(msg));
   }, []);
 
-  return { view, online, ended, error, send };
+  return { view, online, ready, ended, error, send };
 }

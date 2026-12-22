@@ -12,30 +12,42 @@ const rnd = (n: number) => {
 
 function draw(g: CanvasRenderingContext2D, e: Emitter, seed: number, t: number) {
   if (e.burn > 0.01) {
-    const rays = 46;
+    // 王冠の根元の光
+    const r = e.width * 0.62;
+    const glow = g.createRadialGradient(e.x, e.top, 0, e.x, e.top, r);
+    glow.addColorStop(0, `${e.flashColor}cc`);
+    glow.addColorStop(0.4, `${e.colors[0]}55`);
+    glow.addColorStop(1, `${e.colors[0]}00`);
+    g.globalAlpha = Math.min(1, e.burn * (0.5 + 0.1 * Math.sin(t * 23 + seed)));
+    g.fillStyle = glow;
+    g.fillRect(e.x - r, e.top - r, r * 2, r * 1.25);
+    const rays = 84;
     for (let i = 0; i < rays; i++) {
       const id = seed * 100 + i;
       const speed = 2.2 + rnd(id) * 2.6;
       const cycle = t * speed + rnd(id + 0.5);
       const step = Math.floor(cycle);
       const life = cycle - step;
-      const angle = ((i + rnd(id + step * 3.7)) / rays - 0.5) * 2.1;
-      const reach = e.width * (0.46 + 0.36 * rnd(id + step * 1.9)) * e.burn;
+      const angle = ((i + rnd(id + step * 3.7)) / rays - 0.5) * 1.95;
+      const reach = e.width * (0.5 + 0.4 * rnd(id + step * 1.9)) * e.burn;
       const from = reach * (0.12 + 0.5 * life);
       const to = reach * Math.min(1, 0.45 + 0.75 * life);
       const [sx, sy] = [Math.sin(angle), -Math.cos(angle)];
-      const root = sx * e.width * 0.22;
+      const root = sx * e.width * 0.3;
       g.globalAlpha = (1 - life * life) * 0.95 * Math.min(1, e.burn);
       g.strokeStyle = e.colors[(i + step) % e.colors.length]!;
-      g.lineWidth = 2 + rnd(id + step) * 3.6;
+      // 先の細い針の形。根元の側を太くする
+      const half = 1.4 + rnd(id + step) * 2.6;
+      g.fillStyle = g.strokeStyle;
       g.beginPath();
-      g.moveTo(e.x + root + sx * from, e.top + sy * from);
+      g.moveTo(e.x + root + sx * from - sy * half, e.top + sy * from + sx * half);
       g.lineTo(e.x + root + sx * to, e.top + sy * to);
-      g.stroke();
+      g.lineTo(e.x + root + sx * from + sy * half, e.top + sy * from - sx * half);
+      g.fill();
     }
   }
   if (e.flash > 0.01) {
-    const lines = 46;
+    const lines = 80;
     for (const [y, dir, max] of [[e.top + 60, -1, 215], [e.bottom - 46, 1, 104]] as const) {
       for (let i = 0; i < lines; i++) {
         const id = seed * 300 + i;
@@ -45,9 +57,9 @@ function draw(g: CanvasRenderingContext2D, e: Emitter, seed: number, t: number) 
         fade.addColorStop(0, `${e.flashColor}00`);
         fade.addColorStop(0.3, e.flashColor);
         fade.addColorStop(1, `${e.flashColor}00`);
-        g.globalAlpha = 0.55 * e.flash;
+        g.globalAlpha = Math.min(1, 0.5 * e.flash);
         g.strokeStyle = fade;
-        g.lineWidth = e.width / lines + 2;
+        g.lineWidth = e.width / lines + 1.6;
         g.beginPath();
         g.moveTo(x, y);
         g.lineTo(x, y + dir * len);

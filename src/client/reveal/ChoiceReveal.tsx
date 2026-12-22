@@ -2,9 +2,9 @@
 
 import gsap from 'gsap';
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { CHOICE_COLORS, fitSize } from '../lib/text.ts';
+import { CHOICE_COLORS } from '../lib/text.ts';
 import type { RevealProps } from './ScoreReveal.tsx';
-import { play } from './sound.ts';
+import { play, resetSound } from './sound.ts';
 import { Sparks, type Emitter } from './Sparks.tsx';
 import { Stage } from './Stage.tsx';
 
@@ -17,6 +17,9 @@ export function pillarLayout(n: number) {
   const top = 885 - height - (610 - height) / 2;
   return { width, height, top, x: (i: number) => 960 + (i - (n - 1) / 2) * step };
 }
+
+/** 面が n 枚の角柱の、中心から面までの距離。 */
+const radius = (n: number, pillarWidth: number) => (pillarWidth * 0.64) / 2 / Math.tan(Math.PI / n);
 
 /** 回っている間に見える面。ほかの選択肢を通って、選んだものの直前は必ず違う選択肢にする。 */
 export function spinFaces(final: number, count: number): number[] {
@@ -52,6 +55,7 @@ export function ChoiceReveal({ title, choices, results: given, instant, onDone, 
       const [pillars, strips, flashes] = [all('.pillar'), all('.strip'), all('.flash')];
       const tl = gsap.timeline({ onComplete: () => done.current() });
       gsap.set(pillars, { transformPerspective: 1200 });
+      strips.forEach((el) => gsap.set(el, { z: -radius(el.children.length, L.width) }));
 
       // 1. 柱が並ぶ
       tl.call(play, ['title'], 0).from(pillars, { y: 900, duration: 0.55, stagger: 0.07, ease: 'back.out(1.1)' }, 0);
@@ -59,15 +63,15 @@ export function ChoiceReveal({ title, choices, results: given, instant, onDone, 
 
       results.forEach((_, i) => {
         const e = emitters[i]!;
-        const faces = strips[i]!.children.length;
+        const angle = 360 / strips[i]!.children.length;
         // 2. 円柱のように回る
         tl.call(play, ['whoosh'], at)
-          .to(strips[i]!, { xPercent: (-100 * (faces - 1)) / faces, duration: 0.42, ease: 'power1.inOut' }, at)
-          .to(pillars[i]!, { keyframes: [{ scale: 1.05, rotationY: 14, duration: 0.14 }, { rotationY: -14, duration: 0.14 }, { scale: 1, rotationY: 0, duration: 0.14 }] }, at)
+          .to(strips[i]!, { rotationY: angle - 360, duration: 0.42, ease: 'power1.inOut' }, at)
+          .to(pillars[i]!, { keyframes: [{ scale: 1.05, rotationY: 6, duration: 0.14 }, { rotationY: -6, duration: 0.14 }, { scale: 1, rotationY: 0, duration: 0.14 }] }, at)
           // 3. 光る
           .call(play, ['hit'], at + 0.55)
           .to([e], { flash: 1, burn: 1.5, duration: 0.1, ease: 'power2.out' }, at + 0.55)
-          .to(flashes[i]!, { opacity: 0.92, duration: 0.1 }, at + 0.55)
+          .to(flashes[i]!, { opacity: 1, duration: 0.08 }, at + 0.55)
           // 4. 火花だけが残る
           .to(e, { flash: 0, duration: 0.5, ease: 'power1.in' }, at + 0.8)
           .to(e, { burn: 1, duration: 0.5 }, at + 0.8)
@@ -83,24 +87,28 @@ export function ChoiceReveal({ title, choices, results: given, instant, onDone, 
       const end = at - 0.05;
       tl.call(play, ['total'], end)
         .to(top.map((i) => emitters[i]!), { flash: 1.25, burn: 1.3, duration: 0.12 }, end)
-        .to(top.map((i) => flashes[i]!), { opacity: 0.8, duration: 0.12 }, end)
+        .to(top.map((i) => flashes[i]!), { opacity: 0.95, duration: 0.12 }, end)
         .to('.surge', { opacity: 1, duration: 0.3 }, end)
         .to(heat, { value: 1, duration: 0.5 }, end)
-        .to(top.map((i) => flashes[i]!), { opacity: 0.42, duration: 0.7, ease: 'sine.inOut', repeat: 3, yoyo: true }, end + 0.5);
+        .to(top.map((i) => flashes[i]!), { keyframes: { opacity: [0.95, 0.35, 0.7, 0.3, 0.6, 0.22] }, duration: 3.4, ease: 'sine.inOut' }, end + 0.45);
 
-      if (instant) tl.progress(1);
+      // 結果だけを出すときは、途中の音を鳴らさない
+      if (instant) tl.progress(1, true);
       onTimeline?.(tl);
     }, root);
     return () => {
       g.revert();
+      resetSound();
       for (const e of emitters) e.burn = e.flash = 0;
     };
   }, [results, emitters, heat, instant, onTimeline]);
 
+  const turn = (i: number, n: number): CSSProperties => ({ transform: `rotateY(${(i * 360) / n}deg) translateZ(${radius(n, L.width)}px)` });
   const faceStyle = (text: string): CSSProperties => {
     // 短い名前は字間をあけて、柱の面の縦いっぱいに近づける
-    const fontSize = fitSize(text, L.height * 0.64, L.width * 0.52);
+    // 縦に正立させるので、半角の文字も1文字ぶんの高さを取る
     const length = [...text].length;
+    const fontSize = Math.min(L.width * 0.52, (L.height * 0.64) / length);
     const gap = length > 1 ? Math.max(0, Math.min(fontSize * 0.55, (L.height * 0.6 - fontSize * length) / (length - 1))) : 0;
     return { fontSize, letterSpacing: gap, marginBottom: -gap };
   };
@@ -115,14 +123,14 @@ export function ChoiceReveal({ title, choices, results: given, instant, onDone, 
           return (
             <div key={r.id} className="pillar" style={{ left: L.x(i) - L.width / 2, top: L.top, width: L.width, height: L.height }}>
               <div className="shaft">
-                <div className="strip" style={{ width: `${(faces.length + 1) * 100}%` }}>
-                  <div className="side name">
+                <div className="strip">
+                  <div className="side name" style={turn(0, faces.length + 1)}>
                     <span style={faceStyle(r.name)}>{r.name}</span>
                   </div>
                   {faces.map((c, j) => {
                     const color = CHOICE_COLORS[c]!;
                     return (
-                      <div key={j} className="side" style={{ '--face': color.face, '--fill': color.fill, '--edge': color.edge } as CSSProperties}>
+                      <div key={j} className="side" style={{ ...turn(j + 1, faces.length + 1), '--face': color.face, '--fill': color.fill, '--edge': color.edge } as CSSProperties}>
                         <span style={faceStyle(names[c]!)}>{names[c]}</span>
                       </div>
                     );

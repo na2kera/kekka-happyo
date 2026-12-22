@@ -11,13 +11,15 @@ export type RoomState = {
   players: Player[];
   /** 発表した時点の値の写し。null なら入力中。発表中に人が抜けても内容は変わらない。 */
   results: Result[] | null;
+  /** 新しい人の参加を締め切っているか（前からいる人は戻れる）。 */
+  locked: boolean;
 };
 
 export type Outcome = { ok: true; state: RoomState } | { ok: false; error: ErrorCode };
 const fail = (error: ErrorCode): Outcome => ({ ok: false, error });
 const done = (state: RoomState): Outcome => ({ ok: true, state });
 
-export const newRoom = (code: string, hostToken: string, config: Config): RoomState => ({ code, hostToken, round: 1, config, players: [], results: null });
+export const newRoom = (code: string, hostToken: string, config: Config): RoomState => ({ code, hostToken, round: 1, config, players: [], results: null, locked: false });
 
 export function validValue(config: Config, v: unknown): v is number {
   const max = config.mode === 'score' ? LIMITS.maxScore : config.choices.length - 1;
@@ -31,6 +33,7 @@ export function join(s: RoomState, id: string, token: string, rawName: string): 
   if (name === null) return fail('badName');
   if (s.players.some((p) => p.name === name && p.token !== token)) return fail('nameTaken');
   if (s.players.some((p) => p.token === token)) return done({ ...s, players: s.players.map((p) => (p.token === token ? { ...p, name } : p)) });
+  if (s.locked) return fail('locked');
   if (s.players.length >= LIMITS.maxPlayers) return fail('full');
   return done({ ...s, players: [...s.players, { id, token, name, value: null }] });
 }
@@ -66,6 +69,7 @@ export function hostView(s: RoomState, connected: ReadonlySet<string>): HostView
     config: s.config,
     players: s.players.map((p) => ({ id: p.id, name: p.name, submitted: p.value !== null, connected: connected.has(p.id) })),
     canReveal: canReveal(s),
+    locked: s.locked,
     results: s.results,
   };
 }
@@ -118,6 +122,10 @@ export function parseMessage(raw: string): ClientMessage | null {
     }
     case 'kick':
       return typeof id === 'string' ? { type, id } : null;
+    case 'check':
+      return { type };
+    case 'lock':
+      return typeof o['locked'] === 'boolean' ? { type, locked: o['locked'] } : null;
     default:
       return null;
   }

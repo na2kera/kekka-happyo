@@ -6,9 +6,18 @@ import { hostView, join, kick, newRoom, next, parseMessage, playerView, reveal, 
 
 /** 最後の操作からこの時間がたったらルームを消し、コードを空ける。 */
 const IDLE_MS = 6 * 60 * 60 * 1000;
-const MAX_SOCKETS = 30;
+/** 誰も参加していないルームは早めに消す。 */
+const EMPTY_MS = 60 * 60 * 1000;
+/** 名前を入れる前の接続の上限。超えたら古いものから閉じる（司会と参加者の席は、これとは別に必ず空いている）。 */
+const MAX_WAITING = 20;
 
-type Who = { role: 'none' } | { role: 'host' } | { role: 'player'; id: string };
+/**
+ * 生きている印（ping）がこの時間届かなければ、切れているとみなす。
+ * スマホの画面を消したときや圏外では、接続が閉じたという知らせは届かない。
+ */
+const ALIVE_MS = 20_000;
+
+type Who = { role: 'none' } | { role: 'host' } | { role: 'player'; id: string; at: number };
 
 export class Room extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
@@ -22,7 +31,7 @@ export class Room extends DurableObject<Env> {
 
   private save(s: RoomState): void {
     this.ctx.storage.kv.put('room', s);
-    void this.ctx.storage.setAlarm(Date.now() + IDLE_MS);
+    void this.ctx.storage.setAlarm(Date.now() + (s.players.length === 0 ? EMPTY_MS : IDLE_MS));
   }
 
   /** ルームを作る。このコードが使用中なら false。 */
@@ -42,9 +51,9 @@ export class Room extends DurableObject<Env> {
     if (this.load() === null) {
       server.accept();
       server.close(CLOSE.noRoom, 'no room');
-    } else if (this.ctx.getWebSockets().length >= MAX_SOCKETS) {
-      return new Response('too many connections', { status: 429 });
     } else {
+      const waiting = this.ctx.getWebSockets().filter((ws) => ws.readyState === WebSocket.OPEN && this.who(ws).role === 'none');
+      for (const ws of waiting.slice(0, Math.max(0, waiting.length - MAX_WAITING + 1))) this.close(ws, 4013, 'too many connections');
       this.ctx.acceptWebSocket(server);
       this.setWho(server, { role: 'none' });
     }
@@ -75,14 +84,16 @@ export class Room extends DurableObject<Env> {
     }
   }
 
-  private broadcast(s: RoomState, except?: WebSocket): void {
+  private broadcast(s: RoomState, except?: WebSocket, only?: WebSocket): void {
     const sockets = this.ctx.getWebSockets().filter((ws) => ws !== except && ws.readyState === WebSocket.OPEN);
     const connected = new Set<string>();
     for (const ws of sockets) {
       const w = this.who(ws);
-      if (w.role === 'player') connected.add(w.id);
+      if (w.role !== 'player') continue;
+      const seen = this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0;
+      if (Date.now() - Math.max(seen, w.at) < ALIVE_MS) connected.add(w.id);
     }
-    for (const ws of sockets) {
+    for (const ws of only === undefined ? sockets : [only]) {
       const w = this.who(ws);
       const view = w.role === 'host' ? hostView(s, connected) : w.role === 'player' ? playerView(s, w.id) : null;
       if (view !== null) this.send(ws, { type: 'state', view });
@@ -120,7 +131,8 @@ export class Room extends DurableObject<Env> {
         return this.broadcast(s);
       case 'join':
       case 'rejoin': {
-        if (who.role === 'host') return error('notAllowed');
+        // 1つの接続で席を持てるのは1つだけ
+        if (who.role === 'host' || (who.role === 'player' && s.players.some((p) => p.id === who.id && p.token !== msg.token))) return error('notAllowed');
         let state = s;
         if (msg.type === 'join') {
           const out = join(s, crypto.randomUUID(), msg.token, msg.name);
@@ -130,7 +142,7 @@ export class Room extends DurableObject<Env> {
         const me = state.players.find((p) => p.token === msg.token);
         if (me === undefined) return error('unknownPlayer');
         if (state !== s) this.save(state);
-        this.bind(ws, { role: 'player', id: me.id });
+        this.bind(ws, { role: 'player', id: me.id, at: Date.now() });
         return this.broadcast(state);
       }
       case 'submit':
@@ -141,6 +153,10 @@ export class Room extends DurableObject<Env> {
         return who.role === 'host' ? apply(reveal(s, msg.round)) : error('notAllowed');
       case 'next':
         return who.role === 'host' ? apply(next(s, msg.round, msg.config)) : error('notAllowed');
+      case 'check':
+        return who.role === 'host' ? this.broadcast(s, undefined, ws) : error('notAllowed');
+      case 'lock':
+        return who.role === 'host' ? apply({ ok: true, state: { ...s, locked: msg.locked } }) : error('notAllowed');
       case 'kick': {
         if (who.role !== 'host') return error('notAllowed');
         for (const other of this.ctx.getWebSockets()) {

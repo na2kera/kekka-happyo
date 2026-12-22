@@ -9,7 +9,7 @@ export function Player({ code }: { code: string }) {
   const [token] = useState(playerToken);
   const [known, setKnown] = useState(() => read(`joined.${code}`) !== null);
   const [name, setName] = useState(() => read('name') ?? '');
-  const { view, online, ended, error, send } = useRoom<PlayerView>(code, () => (known ? { type: 'rejoin', token } : null));
+  const { view, online, ready, ended, error, send } = useRoom<PlayerView>(code, () => (known ? { type: 'rejoin', token } : null));
 
   useEffect(() => {
     if (view !== null) {
@@ -58,13 +58,13 @@ export function Player({ code }: { code: string }) {
     <main className="page player">
       <header>
         <span>{view.me.name}</span>
-        {!online && <span className="error">つなぎ直しています…</span>}
+        {!ready && <span className="error">つなぎ直しています…</span>}
       </header>
       <h2>{view.config.title}</h2>
       {view.phase === 'reveal' ? (
         <p className="big">{view.inResults ? 'メイン画面を見てください' : '次の回から参加できます'}</p>
       ) : (
-        <Entry key={view.round} view={view} online={online} onSubmit={(value) => send({ type: 'submit', round: view.round, value })} onEdit={() => send({ type: 'withdraw', round: view.round })} />
+        <Entry key={view.round} view={view} online={ready} onSubmit={(value) => send({ type: 'submit', round: view.round, value })} onEdit={() => send({ type: 'withdraw', round: view.round })} />
       )}
       {error && <p className="error" role="alert">{ERROR_TEXT[error.code]}</p>}
     </main>
