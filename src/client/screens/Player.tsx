@@ -13,7 +13,7 @@ export function Player({ code }: { code: string }) {
   const [joining, setJoining] = useState<string | null>(null);
   /** 「入る」の返事を待っている。 */
   const [asked, setAsked] = useState(false);
-  const { view, online, ready, ended, error, send } = useRoom<PlayerView>(code, () => (known ? { type: 'rejoin', token } : { type: 'join', token, name: joining ?? '' }), known || joining !== null);
+  const { view, ready, ended, error, send } = useRoom<PlayerView>(code, () => (known ? { type: 'rejoin', token } : { type: 'join', token, name: joining ?? '' }), known || joining !== null);
 
   useEffect(() => {
     if (view !== null) {
@@ -22,7 +22,11 @@ export function Player({ code }: { code: string }) {
       setJoining(null);
     }
   }, [view, code]);
-  useEffect(() => setAsked(false), [view, error]);
+  useEffect(() => {
+    setAsked(false);
+    // 断られたら接続を手放す（つなぎ直したときに、押していないのに入ってしまわないように）
+    if (error !== null) setJoining(null);
+  }, [view, error]);
   useEffect(() => {
     if (ended === 'kicked' || ended === 'noRoom' || error?.code === 'unknownPlayer') {
       forget(`joined.${code}`);
@@ -45,8 +49,6 @@ export function Player({ code }: { code: string }) {
       write('name', name.trim());
       setJoining(name);
       setAsked(true);
-      // すでにつながっている（名前を直して、もう一度入る）とき。つながっていなければ、つながったときに送られる
-      if (online) send({ type: 'join', token, name });
     };
     return (
       <main className="page">

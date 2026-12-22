@@ -12,7 +12,6 @@ const endedBy = (code: number): Ended | null => (Object.entries(CLOSE).find(([, 
 /** hello は、つながるたびに最初に送る内容。active が false の間はつながない。 */
 export function useRoom<V extends View>(code: string, hello: () => ClientMessage, active = true) {
   const [view, setView] = useState<V | null>(null);
-  const [online, setOnline] = useState(false);
   /** いまの接続で席に着いている（操作が届く）。 */
   const [ready, setReady] = useState(false);
   const [ended, setEnded] = useState<Ended | null>(null);
@@ -42,7 +41,6 @@ export function useRoom<V extends View>(code: string, hello: () => ClientMessage
         clearInterval(ping);
         clearTimeout(silence);
         clearTimeout(greeting);
-        setOnline(false);
         setReady(false);
         ws.close();
         const why = endedBy(closeCode);
@@ -59,7 +57,6 @@ export function useRoom<V extends View>(code: string, hello: () => ClientMessage
       };
       alive();
       ws.onopen = () => {
-        setOnline(true);
         ws.send(JSON.stringify(helloRef.current()));
         // 最初の挨拶に返事がなければ、つなぎ直す
         greeting = window.setTimeout(() => lost(0), 5000);
@@ -113,7 +110,6 @@ export function useRoom<V extends View>(code: string, hello: () => ClientMessage
       const ws = socket.current;
       socket.current = null;
       ws?.close();
-      setOnline(false);
       setReady(false);
     };
   }, [code, active]);
@@ -122,5 +118,5 @@ export function useRoom<V extends View>(code: string, hello: () => ClientMessage
     if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(msg));
   }, []);
 
-  return { view, online, ready, ended, error, send };
+  return { view, ready, ended, error, send };
 }
